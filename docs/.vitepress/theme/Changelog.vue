@@ -1,6 +1,15 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
+import { useRouter } from 'vitepress'
 import { CATEGORIAS } from '../../../lib/tipos.js'
+
+// A mesma tela serve duas páginas: a lista (/) e o registro (/registrar).
+const props = defineProps({ tela: { type: String, default: 'lista' } })
+const registro = computed(() => props.tela === 'registro')
+const router = useRouter()
+const CHAVE_AVISO = 'cl-aviso'
+const aviso = ref('')
+let tempoAviso
 
 const eu = ref(null)
 const entradas = ref([])
@@ -35,12 +44,20 @@ const sel = ref({ tipo: '', campo: '' })
 const abertas = ref(new Set())
 
 function escolherMenu(tipo = '', campo = '') {
+  if (registro.value) {
+    const q = new URLSearchParams()
+    if (tipo) q.set('tipo', tipo)
+    if (campo) q.set('campo', campo)
+    sairDoRegistro(q.toString() ? `/?${q}` : '/')
+    return
+  }
   sel.value = { tipo, campo }
   if (tipo) abertas.value = new Set([...abertas.value, tipo])
   fecharMenuMovel()
 }
 // O nome no topo volta à página inicial: todas as alterações, sem filtro.
 function irInicio() {
+  if (registro.value) return sairDoRegistro('/')
   escolherMenu()
   limpar()
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -64,10 +81,10 @@ const hoje = () => new Date().toLocaleDateString('sv-SE')
 const vazio = () => ({ data: hoje(), tipo: '', campo: '', operacao: '', chatbot: '', titulo: '', detalhes: '' })
 const form = ref(vazio())
 const editando = ref(null)
-const formAberto = ref(false)
 const salvando = ref(false)
 const erroForm = ref('')
 const refForm = ref(null)
+let formInicial = ''
 
 const rotuloCampo = (e) => CATEGORIAS[e.tipo]?.campos[e.campo]?.rotulo || e.campo || '—'
 const modelos = Object.values(CATEGORIAS).flatMap((c) => Object.values(c.campos).map((f) => f.modelo.trim()))
@@ -108,40 +125,71 @@ onMounted(() => {
   requestAnimationFrame(() => requestAnimationFrame(() => { pronto.value = true }))
   mq.addEventListener('change', ajustarTela)
   window.addEventListener('keydown', teclaEsc)
-  carregar()
+  if (registro.value) prepararRegistro()
+  else prepararLista()
 })
+
+// Lista: aplica a categoria vinda da URL e mostra o aviso de "registrada".
+function prepararLista() {
+  const q = new URLSearchParams(location.search)
+  const tipo = CATEGORIAS[q.get('tipo')] ? q.get('tipo') : ''
+  const campo = tipo && CATEGORIAS[tipo].campos[q.get('campo')] ? q.get('campo') : ''
+  if (tipo) escolherMenu(tipo, campo)
+  const msg = sessionStorage.getItem(CHAVE_AVISO)
+  if (msg) {
+    sessionStorage.removeItem(CHAVE_AVISO)
+    aviso.value = msg
+    tempoAviso = setTimeout(() => { aviso.value = '' }, 6000)
+  }
+  carregar()
+}
+
+// Registro: novo (com categoria da URL) ou edição (?id=).
+async function prepararRegistro() {
+  const q = new URLSearchParams(location.search)
+  await carregar()
+  const id = q.get('id')
+  if (id) {
+    const e = entradas.value.find((x) => x.id === id)
+    if (e) {
+      editando.value = e.id
+      form.value = { data: e.data, tipo: e.tipo, campo: e.campo, operacao: e.operacao, chatbot: e.chatbot, titulo: e.titulo, detalhes: e.detalhes }
+    } else if (!falha.value) {
+      erroForm.value = 'Essa alteração não existe mais. Você pode registrar uma nova.'
+    }
+  } else {
+    if (CATEGORIAS[q.get('tipo')]) escolherTipo(q.get('tipo'))
+    if (form.value.tipo && CATEGORIAS[form.value.tipo].campos[q.get('campo')]) escolherCampo(q.get('campo'))
+  }
+  formInicial = JSON.stringify(form.value)
+  nextTick(() => refForm.value?.querySelector('input[name="tipo"]:checked, input[name="tipo"]')?.focus())
+}
+
+function sairDoRegistro(destino = '/') {
+  if (JSON.stringify(form.value) !== formInicial && !confirm('Sair sem registrar? O que você escreveu será descartado.')) return
+  formInicial = JSON.stringify(form.value)
+  router.go(destino)
+}
 onBeforeUnmount(() => {
+  clearTimeout(tempoAviso)
   mq?.removeEventListener('change', ajustarTela)
   window.removeEventListener('keydown', teclaEsc)
 })
 
-function abrirForm() {
-  formAberto.value = true
-  nextTick(() => {
-    refForm.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    refForm.value?.querySelector('input[name="tipo"]:checked, input[name="tipo"]')?.focus({ preventScroll: true })
-  })
-}
-
+// "Registrar alteração" abre a página de registro, já com a categoria escolhida no menu.
 function novo() {
-  editando.value = null
-  form.value = vazio()
-  if (sel.value.tipo) escolherTipo(sel.value.tipo)
-  if (sel.value.campo) escolherCampo(sel.value.campo)
-  erroForm.value = ''
-  abrirForm()
+  const q = new URLSearchParams()
+  if (sel.value.tipo) q.set('tipo', sel.value.tipo)
+  if (sel.value.campo) q.set('campo', sel.value.campo)
+  router.go(q.toString() ? `/registrar?${q}` : '/registrar')
 }
 
 function editar(e) {
-  editando.value = e.id
-  form.value = { data: e.data, tipo: e.tipo, campo: e.campo, operacao: e.operacao, chatbot: e.chatbot, titulo: e.titulo, detalhes: e.detalhes }
-  erroForm.value = ''
-  abrirForm()
+  router.go(`/registrar?id=${encodeURIComponent(e.id)}`)
 }
 
 function fechar() {
-  formAberto.value = false
-  editando.value = null
+  sairDoRegistro('/')
 }
 
 const detalhesIntocados = () => {
@@ -178,8 +226,9 @@ async function enviar() {
       const { entrada } = await api('POST', '/api/entradas', form.value)
       entradas.value = [entrada, ...entradas.value]
     }
-    entradas.value.sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm))
-    fechar()
+    sessionStorage.setItem(CHAVE_AVISO, editando.value ? 'Alteração salva.' : 'Alteração registrada.')
+    formInicial = JSON.stringify(form.value)
+    router.go('/')
   } catch (e) {
     erroForm.value = e.message
   } finally {
@@ -271,7 +320,7 @@ function sair() {
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--menu': menuAberto, 'app--movel': movel, 'app--pronto': pronto }">
+  <div class="app" :class="{ 'app--menu': menuAberto, 'app--movel': movel, 'app--pronto': pronto, 'app--registro': registro }">
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
     <!-- ===== barra do topo ===== -->
@@ -287,7 +336,7 @@ function sair() {
         <span /><span /><span />
       </button>
       <a class="marca" href="/" aria-label="Changelog Devsky: ver todas as alterações" @click.prevent="irInicio"><img src="/logo.svg" alt="" width="24" height="24" /><span class="marca__nome">Changelog Devsky</span></a>
-      <button class="btn btn--primary topo__novo" type="button" @click="novo">Registrar alteração</button>
+      <button v-if="!registro" class="btn btn--primary topo__novo" type="button" @click="novo">Registrar alteração</button>
     </header>
 
     <!-- ===== menu lateral ===== -->
@@ -338,7 +387,12 @@ function sair() {
     <!-- ===== conteúdo ===== -->
     <main id="conteudo" class="principal" tabindex="-1">
       <div class="miolo">
-        <header class="cabeca">
+        <header v-if="registro" class="cabeca">
+          <a class="voltar link" href="/" @click.prevent="fechar">← Voltar para as alterações</a>
+          <h1>{{ editando ? 'Editar alteração' : 'Registrar alteração' }}</h1>
+          <p class="cabeca__conta">Ao salvar ou cancelar, você volta para a lista de alterações.</p>
+        </header>
+        <header v-else class="cabeca">
           <p class="cabeca__acima">{{ caminho.acima }}</p>
           <h1>{{ caminho.titulo }}</h1>
           <p class="cabeca__conta" v-if="!carregando && !falha">
@@ -346,8 +400,10 @@ function sair() {
           </p>
         </header>
 
-        <form v-if="formAberto" ref="refForm" class="painel form" @submit.prevent="enviar">
-          <h2>{{ editando ? 'Editar alteração' : 'Registrar alteração' }}</h2>
+        <p v-if="aviso" class="aviso-ok" role="status">{{ aviso }}</p>
+
+        <p v-if="registro && carregando" class="aviso">Carregando…</p>
+        <form v-else-if="registro" ref="refForm" class="painel form" @submit.prevent="enviar">
 
           <fieldset class="escolha">
             <legend>Bloco ou parte do fluxo</legend>
@@ -386,6 +442,7 @@ function sair() {
           </div>
         </form>
 
+        <template v-if="!registro">
         <header class="historico">
           <h2 class="historico__titulo">Alterações anteriores</h2>
           <p class="historico__texto">Consulte o que a equipe já mudou antes de mexer num chatbot. Os filtros só escolhem o que aparece na lista; para registrar uma mudança, use <strong>Registrar alteração</strong>.</p>
@@ -451,6 +508,7 @@ function sair() {
             </div>
           </article>
         </section>
+        </template>
       </div>
     </main>
   </div>
@@ -519,7 +577,7 @@ function sair() {
   .miolo { padding: var(--s-5) var(--s-4) var(--s-7); }
 }
 @media (max-width: 460px) {
-  .marca__nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app:not(.app--registro) .marca__nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* ---------- itens do menu ---------- */
@@ -578,6 +636,11 @@ function sair() {
   .form__acoes { flex-direction: column-reverse; }
   .form__acoes .btn { width: 100%; }
 }
+
+/* ---------- registro ---------- */
+.voltar { display: inline-block; margin-bottom: var(--s-4); font-size: var(--t-small); }
+.aviso-ok { margin: 0 0 var(--s-6); padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); font-size: var(--t-small);
+  border: 1px solid color-mix(in srgb, #34d399 45%, transparent); background: color-mix(in srgb, #34d399 10%, transparent); color: #6ee7b7; }
 
 /* ---------- alterações anteriores (consulta) ---------- */
 .historico { padding-top: var(--s-6); border-top: 1px solid var(--line); margin-bottom: var(--s-5); }
