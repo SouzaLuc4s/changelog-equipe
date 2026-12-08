@@ -25,7 +25,7 @@ Tabelas criadas por `scripts/criar-tabelas.sql` (rodar com `node scripts/criar-t
 | --- | --- |
 | `usuarios` | usuário, nome, `senha_hash` (PBKDF2-SHA256, 210 mil iterações, sal aleatório) |
 | `entradas` | as alterações; `membro` é quem registrou, `editado_por` quem editou por último |
-| `tentativas_login` | bloqueia o usuário por 15 min após 10 senhas erradas |
+| `limites` | conta tentativas de login e cadastro (por IP, por usuário e por usuário + IP) |
 
 O RLS está ligado e sem políticas: a chave pública não lê nada. Só as funções em `api/`, com a
 chave service_role, acessam o banco. O navegador nunca fala direto com o Supabase.

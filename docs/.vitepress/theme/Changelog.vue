@@ -314,8 +314,13 @@ function dataBR(iso) {
 
 const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
+// Sair encerra a sessão no servidor (POST), não só no navegador.
 function sair() {
-  window.location.href = '/api/logout'
+  const f = document.createElement('form')
+  f.method = 'post'
+  f.action = '/api/logout'
+  document.body.appendChild(f)
+  f.submit()
 }
 </script>
 

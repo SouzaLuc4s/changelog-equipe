@@ -1,6 +1,7 @@
 // Cadastro pelo próprio site. Exige o código de convite (variável CODIGO_CONVITE na Vercel).
+import { ipAddress } from '@vercel/functions'
 import { hashSenha, criarToken, cookieSessao } from '../lib/auth.js'
-import { criarUsuario } from '../lib/db.js'
+import { criarUsuario, consumirTentativa } from '../lib/db.js'
 import { USUARIO_RE } from '../lib/tipos.js'
 
 const voltar = (erro, usuario, nome) =>
@@ -28,6 +29,15 @@ export async function POST(request) {
 
   const esperado = process.env.CODIGO_CONVITE || ''
   if (!esperado) return voltar('sem-convite', usuario, nome)
+  if (senha.length > 200 || nome.length > 200 || usuario.length > 200) return voltar('usuario', '', '')
+
+  // No máximo 10 tentativas de cadastro por IP a cada hora: impede adivinhar o convite.
+  try {
+    if (!(await consumirTentativa(`cadastro:ip:${ipAddress(request) || 'sem-ip'}`, 10, 60 * 60))) return voltar('bloqueado', usuario, nome)
+  } catch (e) {
+    console.error('cadastro:', e)
+    return voltar('servidor', usuario, nome)
+  }
   if (!iguais(convite, esperado)) {
     await new Promise((r) => setTimeout(r, 800))
     return voltar('convite', usuario, nome)
@@ -45,7 +55,7 @@ export async function POST(request) {
     return voltar('servidor', usuario, nome)
   }
 
-  const token = await criarToken({ u: usuario, nome }, process.env.AUTH_SECRET)
+  const token = await criarToken({ u: usuario, nome, v: 0 }, process.env.AUTH_SECRET)
   return new Response(null, { status: 303, headers: { Location: '/', 'Set-Cookie': cookieSessao(token) } })
 }
 

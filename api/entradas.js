@@ -5,7 +5,7 @@
 //   DELETE ?id=      → exclui
 import MarkdownIt from 'markdown-it'
 import { sessaoDaRequisicao } from '../lib/auth.js'
-import { listarEntradas, criarEntrada, atualizarEntrada, excluirEntrada } from '../lib/db.js'
+import { listarEntradas, criarEntrada, atualizarEntrada, excluirEntrada, sessaoValida } from '../lib/db.js'
 import { CATEGORIAS, campoValido } from '../lib/tipos.js'
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
@@ -51,15 +51,17 @@ async function comSessao(request, fn) {
   const eu = await sessaoDaRequisicao(request)
   if (!eu) return erro('Sessão expirada. Entre de novo.', 401)
   try {
+    // O cookie só vale se o usuário ainda existe e não saiu (versão da sessão no banco).
+    if (!(await sessaoValida(eu))) return erro('Sessão expirada. Entre de novo.', 401)
     return await fn(eu)
   } catch (e) {
     console.error(e)
-    return erro('Erro no servidor: ' + e.message, 500)
+    return erro('Erro no servidor. Tente de novo em instantes.', 500)
   }
 }
 
 export function GET(request) {
-  return comSessao(request, async (eu) => json({ eu, entradas: (await listarEntradas()).map(comHtml) }))
+  return comSessao(request, async (eu) => json({ eu: { u: eu.u, nome: eu.nome }, entradas: (await listarEntradas()).map(comHtml) }))
 }
 
 export function POST(request) {
