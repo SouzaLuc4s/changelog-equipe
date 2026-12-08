@@ -1,18 +1,17 @@
-// /api/entradas
-//   GET              → { eu, entradas }  (membro: só as próprias; admin: todas)
-//   POST   {campos}  → cria uma entrada do usuário logado
-//   PUT    ?id=      → edita (autor ou admin)
-//   DELETE ?id=      → exclui (autor ou admin)
+// /api/entradas — todos os usuários são admin: veem, editam e excluem tudo.
+//   GET              → { eu, entradas }
+//   POST   {campos}  → cria uma alteração em nome do usuário logado
+//   PUT    ?id=      → edita
+//   DELETE ?id=      → exclui
 import MarkdownIt from 'markdown-it'
-import { sessaoDaRequisicao, carregarUsuarios } from '../lib/auth.js'
-import { listarDoMembro, listarTodas, buscar, salvar, excluir } from '../lib/db.js'
+import { sessaoDaRequisicao } from '../lib/auth.js'
+import { listarEntradas, criarEntrada, atualizarEntrada, excluirEntrada } from '../lib/db.js'
 import { TIPOS } from '../lib/tipos.js'
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
 
 const json = (dados, status = 200) =>
   new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
-
 const erro = (mensagem, status = 400) => json({ erro: mensagem }, status)
 
 function validar(c) {
@@ -34,24 +33,16 @@ function validar(c) {
   return [v, null]
 }
 
-function paraTela(e, usuarios) {
-  return { ...e, nomeMembro: usuarios[e.membro]?.nome || e.membro, html: md.render(e.detalhes || '') }
-}
+const comHtml = (e) => ({ ...e, html: md.render(e.detalhes || '') })
+const idDe = (request) => new URL(request.url).searchParams.get('id') || ''
+const ID_RE = /^[0-9a-f-]{36}$/
 
-async function lerCorpo(request) {
+async function corpo(request) {
   try {
     return await request.json()
   } catch {
     return {}
   }
-}
-
-async function entradaPermitida(request, eu) {
-  const id = new URL(request.url).searchParams.get('id') || ''
-  const atual = id && (await buscar(id))
-  if (!atual) return [null, erro('Alteração não encontrada.', 404)]
-  if (atual.membro !== eu.u && !eu.admin) return [null, erro('Você só pode mexer nas suas alterações.', 403)]
-  return [atual, null]
 }
 
 async function comSessao(request, fn) {
@@ -66,42 +57,32 @@ async function comSessao(request, fn) {
 }
 
 export function GET(request) {
-  return comSessao(request, async (eu) => {
-    const usuarios = carregarUsuarios()
-    const lista = eu.admin ? await listarTodas() : await listarDoMembro(eu.u)
-    lista.sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm))
-    return json({ eu, entradas: lista.map((e) => paraTela(e, usuarios)) })
-  })
+  return comSessao(request, async (eu) => json({ eu, entradas: (await listarEntradas()).map(comHtml) }))
 }
 
 export function POST(request) {
   return comSessao(request, async (eu) => {
-    const [v, msg] = validar(await lerCorpo(request))
+    const [v, msg] = validar(await corpo(request))
     if (msg) return erro(msg)
-    const agora = new Date().toISOString()
-    const entrada = { id: crypto.randomUUID(), membro: eu.u, ...v, criadoEm: agora, atualizadoEm: agora }
-    await salvar(entrada)
-    return json({ entrada: paraTela(entrada, carregarUsuarios()) }, 201)
+    return json({ entrada: comHtml(await criarEntrada({ ...v, membro: eu.u })) }, 201)
   })
 }
 
 export function PUT(request) {
   return comSessao(request, async (eu) => {
-    const [atual, negado] = await entradaPermitida(request, eu)
-    if (negado) return negado
-    const [v, msg] = validar(await lerCorpo(request))
+    const id = idDe(request)
+    if (!ID_RE.test(id)) return erro('Alteração não encontrada.', 404)
+    const [v, msg] = validar(await corpo(request))
     if (msg) return erro(msg)
-    const entrada = { ...atual, ...v, atualizadoEm: new Date().toISOString(), editadoPor: eu.u }
-    await salvar(entrada)
-    return json({ entrada: paraTela(entrada, carregarUsuarios()) })
+    const e = await atualizarEntrada(id, { ...v, atualizado_em: new Date().toISOString(), editado_por: eu.u })
+    return e ? json({ entrada: comHtml(e) }) : erro('Alteração não encontrada.', 404)
   })
 }
 
 export function DELETE(request) {
-  return comSessao(request, async (eu) => {
-    const [atual, negado] = await entradaPermitida(request, eu)
-    if (negado) return negado
-    await excluir(atual)
-    return json({ ok: true })
+  return comSessao(request, async () => {
+    const id = idDe(request)
+    if (!ID_RE.test(id)) return erro('Alteração não encontrada.', 404)
+    return (await excluirEntrada(id)) ? json({ ok: true }) : erro('Alteração não encontrada.', 404)
   })
 }

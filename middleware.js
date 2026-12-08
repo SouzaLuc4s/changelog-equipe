@@ -7,7 +7,7 @@ import { sessaoDaRequisicao } from './lib/auth.js'
 
 export const config = { matcher: ['/', '/:path*'] }
 
-const PUBLICO = ['/login', '/login.html', '/api/login', '/api/logout', '/favicon.ico']
+const PUBLICO = ['/login', '/login.html', '/cadastro', '/cadastro.html', '/api/login', '/api/cadastro', '/api/logout', '/favicon.ico']
 
 export default async function middleware(request) {
   const p = new URL(request.url).pathname

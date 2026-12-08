@@ -17,6 +17,8 @@
     input { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
     input:focus { outline: 2px solid var(--marca); outline-offset: 1px; }
     button { width: 100%; margin-top: 20px; padding: 10px; border: 0; border-radius: 8px; background: var(--marca); color: var(--card); font: inherit; font-weight: 600; cursor: pointer; }
+    .rodape { margin: 18px 0 0; font-size: 13px; text-align: center; }
+    a { color: var(--marca); font-weight: 600; }
     .erro { display: none; margin-top: 14px; padding: 8px 12px; border-radius: 8px; background: #fde8e8; color: #9b1c1c; font-size: 13px; }
   </style>
 </head>
@@ -31,11 +33,20 @@
     <input type="hidden" name="volta" id="volta" value="/">
     <button type="submit">Entrar</button>
     <div class="erro" id="erro">Usuário ou senha inválidos.</div>
+    <p class="rodape">Ainda não tem conta? <a href="/cadastro">Criar conta</a></p>
   </form>
   <script>
     const q = new URLSearchParams(location.search)
     if (q.get('volta')) document.getElementById('volta').value = q.get('volta')
-    if (q.get('erro')) document.getElementById('erro').style.display = 'block'
+    const msgs = {
+      bloqueado: 'Muitas tentativas erradas. Espere 15 minutos e tente de novo.',
+      servidor: 'Erro no servidor. Tente de novo em instantes.'
+    }
+    if (q.get('erro')) {
+      const el = document.getElementById('erro')
+      el.textContent = msgs[q.get('erro')] || 'Usuário ou senha inválidos.'
+      el.style.display = 'block'
+    }
   </script>
 </body>
 </html>

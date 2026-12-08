@@ -6,14 +6,15 @@
     "dev": "vitepress dev docs",
     "build": "vitepress build docs",
     "preview": "vitepress preview docs",
-    "usuario": "node scripts/usuario.mjs"
+    "tabelas": "node scripts/criar-tabelas.mjs"
   },
   "dependencies": {
-    "@upstash/redis": "^1.41.1",
+    "@supabase/supabase-js": "^2.120.0",
     "@vercel/functions": "^3.12.2",
     "markdown-it": "^15.0.3"
   },
   "devDependencies": {
+    "postgres": "^4.2.0",
     "vercel": "^68.7.0",
     "vitepress": "^1.6.4"
   }

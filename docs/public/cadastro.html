@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Criar conta — Changelog da Equipe</title>
+  <style>
+    :root { color-scheme: light dark; --fundo: #f6f6f7; --card: #fff; --texto: #1f2328; --sutil: #67676c; --borda: #e2e2e3; --marca: #3451b2; }
+    @media (prefers-color-scheme: dark) { :root { --fundo: #1b1b1f; --card: #202127; --texto: #dfdfd6; --sutil: #98989f; --borda: #2e2e32; --marca: #a8b1ff; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--fundo); color: var(--texto); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px 0; }
+    form { width: min(380px, 92vw); background: var(--card); border: 1px solid var(--borda); border-radius: 12px; padding: 28px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p { margin: 0 0 16px; color: var(--sutil); }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+    small { display: block; font-size: 12px; color: var(--sutil); margin-top: 4px; }
+    input { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+    input:focus { outline: 2px solid var(--marca); outline-offset: 1px; }
+    button { width: 100%; margin-top: 20px; padding: 10px; border: 0; border-radius: 8px; background: var(--marca); color: var(--card); font: inherit; font-weight: 600; cursor: pointer; }
+    .rodape { margin: 18px 0 0; font-size: 13px; text-align: center; }
+    a { color: var(--marca); font-weight: 600; }
+    .erro { display: none; margin-top: 14px; padding: 8px 12px; border-radius: 8px; background: #fde8e8; color: #9b1c1c; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <form method="post" action="/api/cadastro" id="form">
+    <h1>Criar conta</h1>
+    <p>Peça o código de convite para quem administra o changelog.</p>
+
+    <label for="nome">Seu nome</label>
+    <input id="nome" name="nome" maxlength="80" autocomplete="name" required autofocus>
+
+    <label for="usuario">Usuário</label>
+    <input id="usuario" name="usuario" minlength="2" maxlength="40" pattern="[a-z0-9\-]+" autocomplete="username" autocapitalize="none" required>
+    <small>Só letras minúsculas, números e hífen. Ex.: maria-silva</small>
+
+    <label for="senha">Senha</label>
+    <input id="senha" name="senha" type="password" minlength="8" autocomplete="new-password" required>
+    <small>Mínimo de 8 caracteres.</small>
+
+    <label for="confirmar">Confirmar senha</label>
+    <input id="confirmar" name="confirmar" type="password" minlength="8" autocomplete="new-password" required>
+
+    <label for="convite">Código de convite</label>
+    <input id="convite" name="convite" autocomplete="off" required>
+
+    <button type="submit">Criar conta</button>
+    <div class="erro" id="erro"></div>
+    <p class="rodape">Já tem conta? <a href="/login">Entrar</a></p>
+  </form>
+  <script>
+    const q = new URLSearchParams(location.search)
+    const $ = (id) => document.getElementById(id)
+    if (q.get('usuario')) $('usuario').value = q.get('usuario')
+    if (q.get('nome')) $('nome').value = q.get('nome')
+    const msgs = {
+      convite: 'Código de convite inválido.',
+      'sem-convite': 'O cadastro ainda não foi liberado (falta definir o código de convite).',
+      usuario: 'Usuário inválido: use 2 a 40 caracteres, só letras minúsculas, números e hífen.',
+      nome: 'Informe seu nome (até 80 caracteres).',
+      senha: 'A senha precisa ter pelo menos 8 caracteres.',
+      confirmar: 'As senhas não conferem.',
+      existe: 'Esse usuário já existe. Escolha outro ou entre com ele.',
+      servidor: 'Erro no servidor. Tente de novo em instantes.'
+    }
+    if (q.get('erro')) { $('erro').textContent = msgs[q.get('erro')] || 'Não foi possível criar a conta.'; $('erro').style.display = 'block' }
+    $('usuario').addEventListener('input', (e) => { e.target.value = e.target.value.toLowerCase() })
+    $('form').addEventListener('submit', (e) => {
+      if ($('senha').value !== $('confirmar').value) {
+        e.preventDefault()
+        $('erro').textContent = msgs.confirmar
+        $('erro').style.display = 'block'
+      }
+    })
+  </script>
+</body>
+</html>

@@ -1,56 +1,45 @@
 # Changelog da Equipe
 
-Site em VitePress, publicado na Vercel, com login por usuário e senha.
-Cada pessoa cadastra as próprias alterações pelo site, no botão **+ Nova alteração**.
-Membros veem e editam só as próprias alterações; admins veem, editam e excluem todas.
+Site em VitePress, publicado na Vercel, com cadastro e login pelo próprio site.
+Usuários e alterações ficam no **Supabase** (ligado ao projeto pelo Marketplace da Vercel).
+Todos os usuários são admin: veem, registram, editam e excluem qualquer alteração.
 
-Cada alteração tem **data**, **operação**, **tipo**, **título**, **chatbot** (opcional) e **detalhes** (aceita Markdown).
-Tipos, cada um com uma aba no site:
+## Como a equipe usa
 
-| Tipo | Modelo dos detalhes |
+1. Abrir o site → **Criar conta** → nome, usuário, senha e o **código de convite**.
+2. Entrar e usar **+ Nova alteração**: tipo, data, operação, chatbot (opcional), título e detalhes (Markdown).
+
+Tipos, cada um com sua aba e um modelo pronto nos detalhes (em `lib/tipos.js`):
+alteração de prompt, blocos, criação de funções de chatbot e blocos condicionais.
+
+## Código de convite
+
+Fica na variável `CODIGO_CONVITE` da Vercel. Sem ele, ninguém consegue se cadastrar.
+Para trocar: *Settings → Environment Variables* na Vercel (ou `npx vercel env add CODIGO_CONVITE production --force`) e depois Redeploy.
+
+## Banco (Supabase)
+
+Tabelas criadas por `scripts/criar-tabelas.sql` (rodar com `node scripts/criar-tabelas.mjs`):
+
+| Tabela | Conteúdo |
 | --- | --- |
-| Alteração de prompt | onde, prompt anterior, prompt novo, motivo |
-| Blocos | bloco(s), ação, o que mudou, motivo |
-| Criação de funções de chatbot | nome, parâmetros, retorno, onde é usada |
-| Blocos condicionais | condições/saídas em tabela, motivo |
+| `usuarios` | usuário, nome, `senha_hash` (PBKDF2-SHA256, 210 mil iterações, sal aleatório) |
+| `entradas` | as alterações; `membro` é quem registrou, `editado_por` quem editou por último |
+| `tentativas_login` | bloqueia o usuário por 15 min após 10 senhas erradas |
 
-Os modelos ficam em `lib/tipos.js`.
+O RLS está ligado e sem políticas: a chave pública não lê nada. Só as funções em `api/`, com a
+chave service_role, acessam o banco. O navegador nunca fala direto com o Supabase.
 
-## Usuários e senhas
-
-No PowerShell deste PC o `npm run` é bloqueado, então chame o `node` direto:
-
-```powershell
-node scripts\usuario.mjs add maria "Maria Silva"
-node scripts\usuario.mjs add joao "Joao" --admin
-node scripts\usuario.mjs senha maria
-node scripts\usuario.mjs remover maria
-node scripts\usuario.mjs listar
-```
-
-- As senhas ficam só como hash (PBKDF2) em `usuarios.local.json`, que **não vai para o git**.
-- O comando imprime o valor de `USUARIOS`. Cole na Vercel em *Settings → Environment Variables* e faça **Redeploy**.
-  Não envie o valor com pipe do PowerShell (`valor | vercel env add`): o PowerShell coloca um caractere invisível no início.
-- Remover alguém de `USUARIOS` corta o acesso na hora. As alterações dessa pessoa continuam no banco.
-
-## Onde ficam os dados
-
-Num banco **Upstash Redis** ligado ao projeto pela Vercel (Storage). A Vercel cria as variáveis
-`KV_REST_API_URL` e `KV_REST_API_TOKEN`. As chaves usam o prefixo `cl:`.
+Para apagar um usuário ou trocar a senha de alguém, use o Table Editor do Supabase
+(o hash de senha não pode ser editado à mão; apague o usuário e peça para ele se cadastrar de novo).
 
 ## Variáveis na Vercel
 
 | Variável | O que é |
 | --- | --- |
-| `AUTH_SECRET` | Texto aleatório de 32+ caracteres que assina a sessão |
-| `USUARIOS` | JSON com usuários, nomes, hash das senhas e quem é admin |
-| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Criadas pela Vercel ao ligar o banco |
-
-## Como a proteção funciona
-
-- `middleware.js` roda antes de tudo: sem sessão, as páginas vão para `/login` e a API responde 401.
-- Os dados não ficam em arquivos do site: vêm só de `api/entradas.js`, que filtra pelo usuário da sessão.
-- A sessão fica num cookie HttpOnly assinado, válido por 12 h.
+| `AUTH_SECRET` | Texto aleatório de 32+ caracteres que assina a sessão (cookie HttpOnly, 12 h) |
+| `CODIGO_CONVITE` | Código exigido no cadastro |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `POSTGRES_*`… | Criadas pela integração do Supabase |
 
 ## Publicar
 
@@ -63,5 +52,3 @@ Cada push na `main` publica sozinho. Os commits precisam usar o e-mail noreply d
 npm install
 npx vercel dev
 ```
-
-O `vitepress dev` sozinho mostra só a página, sem login e sem dados, porque o login e os dados dependem da Vercel.
