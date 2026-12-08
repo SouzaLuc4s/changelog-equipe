@@ -340,7 +340,7 @@ function sair() {
       >
         <span /><span /><span />
       </button>
-      <a class="marca" href="/" aria-label="Changelog Devsky: ver todas as alterações" @click.prevent="irInicio"><img src="/logo.svg" alt="" width="24" height="24" /><span class="marca__nome">Changelog Devsky</span></a>
+      <a class="marca" href="/" aria-label="Changelog Devsky: ver todas as alterações" @click.prevent="irInicio"><img src="/logo-chatx.png" alt="" width="62" height="28" /><span class="marca__nome">Changelog Devsky</span></a>
       <button v-if="!registro" class="btn btn--primary topo__novo" type="button" @click="novo">Registrar alteração</button>
     </header>
 
