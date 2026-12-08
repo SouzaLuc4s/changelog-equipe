@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, nextTick } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
 import { CATEGORIAS } from '../../../lib/tipos.js'
 
 const eu = ref(null)
@@ -7,15 +7,35 @@ const entradas = ref([])
 const carregando = ref(true)
 const falha = ref('')
 
-// ---- menu lateral (filtro por categoria / campo) ----
+// ---- menu lateral (ocultável pelo botão de três barrinhas) ----
+const movel = ref(false)
+const menuAberto = ref(true)
+const CHAVE_MENU = 'cl-menu-aberto'
+let mq
+
+function ajustarTela() {
+  movel.value = mq.matches
+  // No celular o menu começa fechado; no computador vale o que a pessoa deixou da última vez.
+  menuAberto.value = movel.value ? false : localStorage.getItem(CHAVE_MENU) !== '0'
+}
+function alternarMenu() {
+  menuAberto.value = !menuAberto.value
+  if (!movel.value) localStorage.setItem(CHAVE_MENU, menuAberto.value ? '1' : '0')
+}
+function fecharMenuMovel() {
+  if (movel.value) menuAberto.value = false
+}
+function teclaEsc(e) {
+  if (e.key === 'Escape' && movel.value && menuAberto.value) menuAberto.value = false
+}
+
 const sel = ref({ tipo: '', campo: '' })
 const abertas = ref(new Set())
-const menuMovel = ref(false)
 
 function escolherMenu(tipo = '', campo = '') {
   sel.value = { tipo, campo }
   if (tipo) abertas.value = new Set([...abertas.value, tipo])
-  menuMovel.value = false
+  fecharMenuMovel()
 }
 function alternarCategoria(tipo) {
   const s = new Set(abertas.value)
@@ -23,7 +43,7 @@ function alternarCategoria(tipo) {
   abertas.value = s
 }
 
-// ---- filtros do topo ----
+// ---- filtros ----
 const operacao = ref('')
 const membro = ref('')
 const de = ref('')
@@ -73,17 +93,30 @@ async function carregar() {
     carregando.value = false
   }
 }
-onMounted(carregar)
+
+onMounted(() => {
+  mq = window.matchMedia('(max-width: 960px)')
+  ajustarTela()
+  mq.addEventListener('change', ajustarTela)
+  window.addEventListener('keydown', teclaEsc)
+  carregar()
+})
+onBeforeUnmount(() => {
+  mq?.removeEventListener('change', ajustarTela)
+  window.removeEventListener('keydown', teclaEsc)
+})
 
 function abrirForm() {
   formAberto.value = true
-  nextTick(() => refForm.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  nextTick(() => {
+    refForm.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    refForm.value?.querySelector('input[name="tipo"]:checked, input[name="tipo"]')?.focus({ preventScroll: true })
+  })
 }
 
 function novo() {
   editando.value = null
   form.value = vazio()
-  // Já começa na categoria/campo escolhidos no menu.
   if (sel.value.tipo) escolherTipo(sel.value.tipo)
   if (sel.value.campo) escolherCampo(sel.value.campo)
   erroForm.value = ''
@@ -163,7 +196,6 @@ const membros = computed(() => {
   return [...m].sort((a, b) => a[1].localeCompare(b[1]))
 })
 
-// Filtros do topo (sem o menu): base das contagens do menu.
 const semMenu = computed(() => {
   const termo = busca.value.trim().toLowerCase()
   return entradas.value.filter(
@@ -199,10 +231,10 @@ const porData = computed(() => {
   return grupos
 })
 
-const tituloSecao = computed(() => {
-  if (!sel.value.tipo) return 'Todas as alterações'
+const caminho = computed(() => {
+  if (!sel.value.tipo) return { titulo: 'Todas as alterações', acima: 'Changelog dos chatbots' }
   const c = CATEGORIAS[sel.value.tipo]
-  return sel.value.campo ? `${c.rotulo} › ${c.campos[sel.value.campo].rotulo}` : c.rotulo
+  return sel.value.campo ? { titulo: c.campos[sel.value.campo].rotulo, acima: c.rotulo } : { titulo: c.rotulo, acima: 'Changelog dos chatbots' }
 })
 
 const temFiltro = computed(() => operacao.value || membro.value || de.value || ate.value || busca.value)
@@ -219,8 +251,10 @@ function alternar(id) {
 function dataBR(iso) {
   const [a, m, d] = iso.split('-')
   const dia = new Date(Number(a), Number(m) - 1, Number(d)).toLocaleDateString('pt-BR', { weekday: 'long' })
-  return `${d}/${m}/${a} · ${dia}`
+  return `${dia.charAt(0).toUpperCase() + dia.slice(1)}, ${d}/${m}/${a}`
 }
+
+const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 function sair() {
   window.location.href = '/api/logout'
@@ -228,233 +262,337 @@ function sair() {
 </script>
 
 <template>
-  <div class="cl">
-    <!-- ===== menu lateral ===== -->
-    <aside class="cl-menu" :class="{ aberto: menuMovel }">
-      <button class="cl-menu-item cl-todas" :class="{ ativo: !sel.tipo }" type="button" @click="escolherMenu()">
-        Todas as alterações <span class="cl-num">{{ contagem.total || 0 }}</span>
-      </button>
+  <div class="app" :class="{ 'app--menu': menuAberto, 'app--movel': movel }">
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
-      <div v-for="(cat, k) in CATEGORIAS" :key="k" class="cl-cat" :style="{ '--cor': cat.cor }">
-        <div class="cl-cat-cab" :class="{ ativo: sel.tipo === k && !sel.campo }">
-          <button type="button" class="cl-cat-nome" @click="escolherMenu(k)">
-            <i class="cl-ponto" /> {{ cat.rotulo }} <span class="cl-num">{{ contagem[k] || 0 }}</span>
-          </button>
-          <button type="button" class="cl-seta-menu" :aria-expanded="abertas.has(k)" :aria-label="`Mostrar campos de ${cat.rotulo}`" @click="alternarCategoria(k)">
-            {{ abertas.has(k) ? '▾' : '▸' }}
-          </button>
-        </div>
-        <ul v-if="abertas.has(k)">
-          <li v-for="(f, ck) in cat.campos" :key="ck">
-            <button type="button" class="cl-menu-item" :class="{ ativo: sel.tipo === k && sel.campo === ck, vazio: !contagem[`${k}/${ck}`] }" @click="escolherMenu(k, ck)">
-              {{ f.rotulo }} <span class="cl-num">{{ contagem[`${k}/${ck}`] || 0 }}</span>
+    <!-- ===== barra do topo ===== -->
+    <header class="topo">
+      <button
+        class="hamb"
+        type="button"
+        :aria-expanded="menuAberto"
+        aria-controls="menu-lateral"
+        :aria-label="menuAberto ? 'Ocultar menu' : 'Mostrar menu'"
+        @click="alternarMenu"
+      >
+        <span /><span /><span />
+      </button>
+      <span class="marca"><img src="/favicon.svg" alt="" width="24" height="24" /> Changelog da Equipe</span>
+      <button class="btn btn--primary topo__novo" type="button" @click="novo">Registrar alteração</button>
+    </header>
+
+    <!-- ===== menu lateral ===== -->
+    <div v-if="movel && menuAberto" class="veu" aria-hidden="true" @click="menuAberto = false" />
+    <aside id="menu-lateral" class="lateral" :inert="!menuAberto" aria-label="Categorias">
+      <nav class="lateral__lista">
+        <button class="item item--todas" :class="{ ativo: !sel.tipo }" :aria-current="!sel.tipo ? 'page' : undefined" type="button" @click="escolherMenu()">
+          Todas as alterações <span class="num">{{ contagem.total || 0 }}</span>
+        </button>
+
+        <div v-for="(cat, k) in CATEGORIAS" :key="k" class="cat" :style="{ '--cor': cat.cor }">
+          <div class="cat__linha" :class="{ ativo: sel.tipo === k && !sel.campo }">
+            <button type="button" class="item cat__nome" :aria-current="sel.tipo === k && !sel.campo ? 'page' : undefined" @click="escolherMenu(k)">
+              <i class="ponto" /> {{ cat.rotulo }} <span class="num">{{ contagem[k] || 0 }}</span>
             </button>
-          </li>
-        </ul>
-      </div>
+            <button
+              type="button"
+              class="cat__abrir"
+              :aria-expanded="abertas.has(k)"
+              :aria-label="`${abertas.has(k) ? 'Esconder' : 'Mostrar'} campos de ${cat.rotulo}`"
+              @click="alternarCategoria(k)"
+            >
+              <svg viewBox="0 0 16 16" width="16" height="16" :class="{ girado: abertas.has(k) }" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+          </div>
+          <ul v-if="abertas.has(k)" class="cat__campos">
+            <li v-for="(f, ck) in cat.campos" :key="ck">
+              <button
+                type="button"
+                class="item item--campo"
+                :class="{ ativo: sel.tipo === k && sel.campo === ck, zerado: !contagem[`${k}/${ck}`] }"
+                :aria-current="sel.tipo === k && sel.campo === ck ? 'page' : undefined"
+                @click="escolherMenu(k, ck)"
+              >
+                <span>{{ f.rotulo }}</span> <span class="num">{{ contagem[`${k}/${ck}`] || 0 }}</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <footer class="lateral__pe">
+        <span class="lateral__eu" v-if="eu">{{ eu.nome }}</span>
+        <button class="btn btn--secondary" type="button" @click="sair">Sair</button>
+      </footer>
     </aside>
 
     <!-- ===== conteúdo ===== -->
-    <main class="cl-principal">
-      <header class="cl-topo">
-        <div>
-          <button class="cl-abrir-menu" type="button" @click="menuMovel = !menuMovel">☰ Categorias</button>
-          <h1>{{ tituloSecao }}</h1>
-          <p class="cl-sutil" v-if="!carregando">
-            {{ visiveis.length }} alteraç{{ visiveis.length === 1 ? 'ão' : 'ões' }}
-            <template v-if="eu"> · {{ eu.nome }}</template>
+    <main id="conteudo" class="principal" tabindex="-1">
+      <div class="miolo">
+        <header class="cabeca">
+          <p class="cabeca__acima">{{ caminho.acima }}</p>
+          <h1>{{ caminho.titulo }}</h1>
+          <p class="cabeca__conta" v-if="!carregando && !falha">
+            {{ visiveis.length }} {{ visiveis.length === 1 ? 'alteração registrada' : 'alterações registradas' }}
           </p>
-        </div>
-        <div class="cl-acoes">
-          <button class="cl-primario" type="button" @click="novo">+ Nova alteração</button>
-          <button class="cl-sair" type="button" @click="sair">Sair</button>
-        </div>
-      </header>
+        </header>
 
-      <form v-if="formAberto" ref="refForm" class="cl-form" @submit.prevent="enviar">
-        <h2>{{ editando ? 'Editar alteração' : 'Nova alteração' }}</h2>
+        <form v-if="formAberto" ref="refForm" class="painel form" @submit.prevent="enviar">
+          <h2>{{ editando ? 'Editar alteração' : 'Registrar alteração' }}</h2>
 
-        <fieldset class="cl-tipos">
-          <legend>1. Bloco / parte do fluxo</legend>
-          <label v-for="(cat, k) in CATEGORIAS" :key="k" :class="{ ativo: form.tipo === k }" :style="{ '--cor': cat.cor }">
-            <input type="radio" name="tipo" :value="k" :checked="form.tipo === k" @change="escolherTipo(k)" />
-            <i class="cl-ponto" /> {{ cat.rotulo }}
-          </label>
-        </fieldset>
+          <fieldset class="escolha">
+            <legend>Bloco ou parte do fluxo</legend>
+            <label v-for="(cat, k) in CATEGORIAS" :key="k" class="opcao" :class="{ ativo: form.tipo === k }" :style="{ '--cor': cat.cor }">
+              <input type="radio" name="tipo" :value="k" :checked="form.tipo === k" @change="escolherTipo(k)" />
+              <i class="ponto" /> {{ cat.rotulo }}
+            </label>
+          </fieldset>
 
-        <fieldset v-if="form.tipo" class="cl-tipos cl-campos">
-          <legend>2. O que foi alterado</legend>
-          <label v-for="(f, ck) in CATEGORIAS[form.tipo].campos" :key="ck" :class="{ ativo: form.campo === ck }" :style="{ '--cor': CATEGORIAS[form.tipo].cor }">
-            <input type="radio" name="campo" :value="ck" :checked="form.campo === ck" @change="escolherCampo(ck)" />
-            {{ f.rotulo }}
-          </label>
-        </fieldset>
+          <fieldset v-if="form.tipo" class="escolha">
+            <legend>O que foi alterado</legend>
+            <label v-for="(f, ck) in CATEGORIAS[form.tipo].campos" :key="ck" class="opcao" :class="{ ativo: form.campo === ck }" :style="{ '--cor': CATEGORIAS[form.tipo].cor }">
+              <input type="radio" name="campo" :value="ck" :checked="form.campo === ck" @change="escolherCampo(ck)" />
+              {{ f.rotulo }}
+            </label>
+          </fieldset>
 
-        <div class="cl-grade">
-          <label>Data <input v-model="form.data" type="date" required /></label>
-          <label>Operação <input v-model="form.operacao" list="cl-ops" maxlength="100" placeholder="Ex.: Bela Car" required /></label>
-          <label>Chatbot <span class="cl-opc">(opcional)</span><input v-model="form.chatbot" list="cl-bots" maxlength="100" placeholder="Ex.: SDR vendas" /></label>
-        </div>
-        <datalist id="cl-ops"><option v-for="o in operacoes" :key="o" :value="o" /></datalist>
-        <datalist id="cl-bots"><option v-for="b in chatbots" :key="b" :value="b" /></datalist>
-
-        <label class="cl-linha">Título <input v-model="form.titulo" maxlength="200" placeholder="Resumo curto da alteração" required /></label>
-        <label class="cl-linha">
-          Detalhes <span class="cl-opc">(aceita Markdown; o modelo aparece ao escolher o que foi alterado)</span>
-          <textarea v-model="form.detalhes" rows="16" maxlength="20000" />
-        </label>
-
-        <p v-if="erroForm" class="cl-erro">{{ erroForm }}</p>
-        <div class="cl-form-acoes">
-          <button type="button" class="cl-sair" @click="fechar">Cancelar</button>
-          <button type="submit" class="cl-primario" :disabled="salvando">{{ salvando ? 'Salvando…' : editando ? 'Salvar alterações' : 'Registrar' }}</button>
-        </div>
-      </form>
-
-      <section class="cl-filtros">
-        <label>
-          Operação
-          <select v-model="operacao">
-            <option value="">Todas</option>
-            <option v-for="o in operacoes" :key="o" :value="o">{{ o }}</option>
-          </select>
-        </label>
-        <label>
-          Membro
-          <select v-model="membro">
-            <option value="">Todos</option>
-            <option v-for="[u, nome] in membros" :key="u" :value="u">{{ nome }}</option>
-          </select>
-        </label>
-        <label>De <input v-model="de" type="date" /></label>
-        <label>Até <input v-model="ate" type="date" /></label>
-        <label class="cl-busca">Buscar <input v-model="busca" type="search" placeholder="Título, chatbot, conteúdo…" /></label>
-        <button v-if="temFiltro" class="cl-limpar" type="button" @click="limpar">Limpar filtros</button>
-      </section>
-
-      <p v-if="carregando" class="cl-vazio">Carregando…</p>
-      <p v-else-if="falha" class="cl-vazio cl-erro">Não foi possível carregar: {{ falha }} <button class="cl-limpar" @click="carregar">Tentar de novo</button></p>
-      <p v-else-if="!entradas.length" class="cl-vazio">Nenhuma alteração registrada ainda. Clique em <strong>+ Nova alteração</strong> para começar.</p>
-      <p v-else-if="!porData.length" class="cl-vazio">Nenhuma alteração nesta categoria com esses filtros.</p>
-
-      <section v-for="g in porData" :key="g.data" class="cl-dia">
-        <h2>{{ dataBR(g.data) }}</h2>
-        <article v-for="e in g.itens" :key="e.id" class="cl-item" :style="{ '--cor': CATEGORIAS[e.tipo]?.cor }">
-          <button class="cl-cab" type="button" :aria-expanded="abertos.has(e.id)" @click="alternar(e.id)">
-            <span class="cl-tipo">{{ CATEGORIAS[e.tipo]?.rotulo || e.tipo }} › {{ rotuloCampo(e) }}</span>
-            <strong class="cl-titulo">{{ e.titulo }}</strong>
-            <span class="cl-meta">
-              <span class="cl-chip">Operação: {{ e.operacao }}</span>
-              <span v-if="e.chatbot" class="cl-chip">Chatbot: {{ e.chatbot }}</span>
-              <span class="cl-chip">{{ e.nomeMembro }}</span>
-            </span>
-            <span class="cl-seta" aria-hidden="true">{{ abertos.has(e.id) ? '−' : '+' }}</span>
-          </button>
-          <div v-if="abertos.has(e.id)" class="cl-corpo">
-            <div class="vp-doc" v-html="e.html" />
-            <footer class="cl-rodape">
-              <span>
-                Registrado em {{ new Date(e.criadoEm).toLocaleString('pt-BR') }}
-                <template v-if="e.atualizadoEm !== e.criadoEm"> · editado em {{ new Date(e.atualizadoEm).toLocaleString('pt-BR') }}<template v-if="e.editadoPor"> por {{ e.editadoPor }}</template></template>
-              </span>
-              <span class="cl-botoes">
-                <button type="button" @click="editar(e)">Editar</button>
-                <button type="button" class="cl-perigo" @click="remover(e)">Excluir</button>
-              </span>
-            </footer>
+          <div class="grade3">
+            <label class="campo"><span>Data</span><input v-model="form.data" type="date" required /></label>
+            <label class="campo"><span>Operação</span><input v-model="form.operacao" list="cl-ops" maxlength="100" placeholder="Bela Car" required /></label>
+            <label class="campo"><span>Chatbot <small>opcional</small></span><input v-model="form.chatbot" list="cl-bots" maxlength="100" placeholder="SDR vendas" /></label>
           </div>
-        </article>
-      </section>
+          <datalist id="cl-ops"><option v-for="o in operacoes" :key="o" :value="o" /></datalist>
+          <datalist id="cl-bots"><option v-for="b in chatbots" :key="b" :value="b" /></datalist>
+
+          <label class="campo"><span>Título</span><input v-model="form.titulo" maxlength="200" placeholder="Resumo da alteração em uma linha" required /></label>
+          <label class="campo">
+            <span>Detalhes <small>Markdown; o modelo entra ao escolher o que foi alterado</small></span>
+            <textarea v-model="form.detalhes" rows="16" maxlength="20000" />
+          </label>
+
+          <p v-if="erroForm" class="erro" role="alert">{{ erroForm }}</p>
+          <div class="form__acoes">
+            <button type="button" class="btn btn--secondary" @click="fechar">Cancelar</button>
+            <button type="submit" class="btn btn--primary" :disabled="salvando">{{ salvando ? 'Salvando…' : editando ? 'Salvar alteração' : 'Registrar alteração' }}</button>
+          </div>
+        </form>
+
+        <section class="filtros" aria-label="Filtros">
+          <label class="campo">
+            <span>Operação</span>
+            <select v-model="operacao">
+              <option value="">Todas</option>
+              <option v-for="o in operacoes" :key="o" :value="o">{{ o }}</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Membro</span>
+            <select v-model="membro">
+              <option value="">Todos</option>
+              <option v-for="[u, nome] in membros" :key="u" :value="u">{{ nome }}</option>
+            </select>
+          </label>
+          <label class="campo"><span>De</span><input v-model="de" type="date" /></label>
+          <label class="campo"><span>Até</span><input v-model="ate" type="date" /></label>
+          <label class="campo filtros__busca"><span>Buscar</span><input v-model="busca" type="search" placeholder="Título, chatbot ou texto" /></label>
+          <button v-if="temFiltro" class="btn btn--secondary" type="button" @click="limpar">Limpar filtros</button>
+        </section>
+
+        <p v-if="carregando" class="aviso">Carregando alterações…</p>
+        <div v-else-if="falha" class="aviso">
+          <p>Não deu para carregar as alterações: {{ falha }}</p>
+          <button class="btn btn--secondary" type="button" @click="carregar">Tentar de novo</button>
+        </div>
+        <div v-else-if="!entradas.length" class="aviso">
+          <p>Nenhuma alteração registrada ainda.</p>
+          <button class="btn btn--primary" type="button" @click="novo">Registrar a primeira</button>
+        </div>
+        <p v-else-if="!porData.length" class="aviso">Nenhuma alteração nesta categoria com esses filtros.</p>
+
+        <section v-for="g in porData" :key="g.data" class="dia">
+          <h2 class="dia__data">{{ dataBR(g.data) }}</h2>
+          <article v-for="e in g.itens" :key="e.id" class="cartao" :class="{ aberto: abertos.has(e.id) }" :style="{ '--cor': CATEGORIAS[e.tipo]?.cor }">
+            <button class="cartao__cab" type="button" :aria-expanded="abertos.has(e.id)" @click="alternar(e.id)">
+              <span class="cartao__tipo"><i class="ponto" /> {{ CATEGORIAS[e.tipo]?.rotulo || e.tipo }} <span class="sep">›</span> {{ rotuloCampo(e) }}</span>
+              <h3 class="cartao__titulo">{{ e.titulo }}</h3>
+              <span class="cartao__meta">
+                <span>{{ e.operacao }}</span>
+                <span v-if="e.chatbot">{{ e.chatbot }}</span>
+                <span>{{ e.nomeMembro }}</span>
+              </span>
+              <svg class="cartao__seta" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+            <div v-if="abertos.has(e.id)" class="cartao__corpo">
+              <div class="md" v-html="e.html" />
+              <footer class="cartao__pe">
+                <span>
+                  Registrada em {{ quando(e.criadoEm) }}
+                  <template v-if="e.atualizadoEm !== e.criadoEm"> · editada em {{ quando(e.atualizadoEm) }}<template v-if="e.editadoPor"> por {{ e.editadoPor }}</template></template>
+                </span>
+                <span class="cartao__botoes">
+                  <button type="button" class="btn btn--secondary" @click="editar(e)">Editar</button>
+                  <button type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
+                </span>
+              </footer>
+            </div>
+          </article>
+        </section>
+      </div>
     </main>
   </div>
 </template>
 
 <style scoped>
-.cl { display: grid; grid-template-columns: 280px 1fr; gap: 32px; max-width: 1360px; margin: 0 auto; padding: 24px 24px 64px; align-items: start; }
+/* ---------- estrutura ---------- */
+.pular { position: fixed; left: var(--s-4); top: var(--s-2); z-index: 40; transform: translateY(-200%); background: var(--p-action); color: var(--p-action-ink); padding: var(--s-2) var(--s-4); border-radius: var(--r-sm); font-weight: 500; text-decoration: none; }
+.pular:focus { transform: none; }
 
-/* menu lateral */
-.cl-menu { position: sticky; top: calc(var(--vp-nav-height) + 16px); max-height: calc(100vh - var(--vp-nav-height) - 32px); overflow-y: auto; border-right: 1px solid var(--vp-c-divider); padding-right: 16px; }
-.cl-menu ul { list-style: none; margin: 2px 0 8px; padding: 0 0 0 14px; border-left: 1px solid var(--vp-c-divider); margin-left: 11px; }
-.cl-menu-item { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 5px 10px; border-radius: 6px; font-size: 13px; color: var(--vp-c-text-2); line-height: 1.35; }
-.cl-menu-item:hover { color: var(--vp-c-text-1); background: var(--vp-c-default-soft); }
-.cl-menu-item.ativo { color: var(--vp-c-text-1); background: var(--vp-c-default-soft); font-weight: 600; }
-.cl-menu-item.vazio .cl-num { opacity: .45; }
-.cl-todas { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
-.cl-cat { margin-bottom: 2px; }
-.cl-cat-cab { display: flex; align-items: center; border-radius: 6px; }
-.cl-cat-cab:hover, .cl-cat-cab.ativo { background: var(--vp-c-default-soft); }
-.cl-cat-nome { flex: 1; display: flex; align-items: center; gap: 8px; padding: 7px 4px 7px 10px; font-size: 14px; font-weight: 600; color: var(--vp-c-text-1); text-align: left; }
-.cl-cat-nome .cl-num { margin-left: auto; }
-.cl-seta-menu { padding: 6px 10px; color: var(--vp-c-text-3); font-size: 12px; }
-.cl-seta-menu:hover { color: var(--vp-c-text-1); }
-.cl-num { font-size: 11px; font-weight: 500; background: var(--vp-c-default-soft); border-radius: 10px; padding: 0 7px; font-variant-numeric: tabular-nums; color: var(--vp-c-text-2); }
-.cl-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); display: inline-block; flex: none; }
-.cl-abrir-menu { display: none; }
+.topo {
+  position: fixed; inset: 0 0 auto 0; height: var(--nav); z-index: 30;
+  display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-5) 0 var(--s-3);
+  background: var(--p-bg); border-bottom: 1px solid var(--line);
+}
+.marca { display: inline-flex; align-items: center; gap: var(--s-3); font: 500 18px/1 var(--font-display); letter-spacing: -0.01em; white-space: nowrap; }
+.marca img { border-radius: var(--r-sm); }
+.topo__novo { margin-left: auto; }
 
-@media (max-width: 860px) {
-  .cl { grid-template-columns: 1fr; gap: 16px; }
-  .cl-menu { display: none; position: static; max-height: none; border: 1px solid var(--vp-c-divider); border-radius: 10px; padding: 10px; }
-  .cl-menu.aberto { display: block; }
-  .cl-abrir-menu { display: inline-block; border: 1px solid var(--vp-c-divider); border-radius: 8px; padding: 4px 12px; font-size: 13px; margin-bottom: 10px; color: var(--vp-c-text-2); }
+/* três barrinhas */
+.hamb {
+  width: 44px; height: 44px; border-radius: var(--r-btn); flex: none;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  transition: background-color var(--m-out) var(--ease), transform var(--m-out) var(--ease);
+}
+.hamb span { display: block; width: 20px; height: 2px; border-radius: 2px; background: var(--p-ink); }
+@media (hover: hover) and (pointer: fine) { .hamb:hover { background: var(--tint); transition-duration: var(--m-in); } }
+.hamb:active { transform: scale(.94); transition-duration: var(--m-press); }
+
+/* menu lateral: desliza por transform; o conteúdo ganha a largura quando ele fecha */
+.lateral {
+  position: fixed; top: var(--nav); bottom: 0; left: 0; width: var(--lateral); z-index: 20;
+  display: flex; flex-direction: column;
+  background: var(--p-bg); border-right: 1px solid var(--line);
+  transform: translateX(-100%); visibility: hidden;
+  transition: transform var(--m-close) var(--ease), visibility 0s linear var(--m-close);
+  --m-close: 120ms;
+}
+.app--menu .lateral { transform: none; visibility: visible; transition: transform var(--m-panel) var(--ease), visibility 0s; }
+.lateral__lista { flex: 1; overflow-y: auto; padding: var(--s-4) var(--s-3); overscroll-behavior: contain; }
+.lateral__pe { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line); }
+.lateral__eu { font-size: var(--t-small); color: var(--p-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.principal { padding-top: var(--nav); min-height: 100vh; outline: none; }
+.app--menu:not(.app--movel) .principal { padding-left: var(--lateral); }
+.miolo { max-width: 1040px; margin: 0 auto; padding: var(--s-7) var(--s-7) var(--s-8); }
+
+.veu { position: fixed; inset: var(--nav) 0 0 0; z-index: 15; background: color-mix(in srgb, #000 55%, transparent); }
+
+@media (max-width: 960px) {
+  .lateral { width: min(340px, 88vw); box-shadow: none; }
+  .miolo { padding: var(--s-6) var(--s-5) var(--s-7); }
+}
+@media (max-width: 640px) {
+  .topo { padding-right: var(--s-3); }
+  .marca { font-size: 16px; }
+  .marca img { display: none; }
+  .topo__novo { padding: 0 var(--s-4); }
+  .miolo { padding: var(--s-5) var(--s-4) var(--s-7); }
 }
 
-/* topo */
-.cl-principal { min-width: 0; }
-.cl-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
-.cl-topo h1 { font-size: 26px; font-weight: 700; line-height: 1.25; margin: 0; }
-.cl-sutil { color: var(--vp-c-text-2); margin: 4px 0 0; font-size: 14px; }
-.cl-acoes { display: flex; gap: 8px; }
-.cl-primario { background: var(--vp-c-brand-1); color: var(--vp-c-white); border-radius: 8px; padding: 7px 16px; font-size: 14px; font-weight: 600; }
-.cl-primario:hover { background: var(--vp-c-brand-2); }
-.cl-primario:disabled { opacity: .6; cursor: wait; }
-.cl-sair { border: 1px solid var(--vp-c-divider); border-radius: 8px; padding: 6px 14px; font-size: 14px; color: var(--vp-c-text-2); }
-.cl-sair:hover { color: var(--vp-c-text-1); border-color: var(--vp-c-text-3); }
+/* ---------- itens do menu ---------- */
+.item {
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: var(--s-3);
+  padding: 0 var(--s-3); border-radius: var(--r-md); text-align: left;
+  font-size: 15px; color: var(--p-muted);
+  transition: background-color var(--m-out) var(--ease), color var(--m-out) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) { .item:hover { background: var(--tint); color: var(--p-ink); transition-duration: var(--m-in); } }
+.item.ativo, .item[aria-current="page"] { background: var(--tint); color: var(--p-ink); box-shadow: inset 2px 0 0 var(--p-action); }
+.item--todas { font-weight: 500; color: var(--p-ink); margin-bottom: var(--s-3); }
+.num { margin-left: auto; font: 500 var(--t-label)/1 var(--font-mono); color: var(--p-muted); font-variant-numeric: tabular-nums; }
 
-/* formulário */
-.cl-form { border: 1px solid var(--vp-c-divider); border-radius: 12px; padding: 20px; margin-bottom: 28px; background: var(--vp-c-bg-soft); display: flex; flex-direction: column; gap: 14px; scroll-margin-top: calc(var(--vp-nav-height) + 16px); }
-.cl-form h2 { font-size: 18px; font-weight: 700; margin: 0; }
-.cl-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--vp-c-text-2); }
-.cl-form input:not([type=radio]), .cl-form textarea { border: 1px solid var(--vp-c-divider); border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 400; color: var(--vp-c-text-1); background: var(--vp-c-bg); font-family: inherit; }
-.cl-form textarea { font-family: var(--vp-font-family-mono); font-size: 13px; line-height: 1.5; resize: vertical; }
-.cl-form input:focus, .cl-form textarea:focus { outline: 2px solid var(--vp-c-brand-1); outline-offset: -1px; }
-.cl-opc { font-weight: 400; color: var(--vp-c-text-3); }
-.cl-tipos { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.cl-tipos legend { font-size: 12px; font-weight: 600; color: var(--vp-c-text-2); margin-bottom: 6px; }
-.cl-tipos label { flex-direction: row; align-items: center; gap: 6px; border: 1px solid var(--vp-c-divider); border-radius: 8px; padding: 7px 12px; font-size: 14px; font-weight: 500; color: var(--vp-c-text-1); background: var(--vp-c-bg); cursor: pointer; }
-.cl-tipos label.ativo { border-color: var(--cor); box-shadow: inset 0 0 0 1px var(--cor); }
-.cl-campos label { font-size: 13px; padding: 6px 10px; }
-.cl-tipos input { position: absolute; opacity: 0; pointer-events: none; }
-.cl-grade { display: grid; grid-template-columns: 170px 1fr 1fr; gap: 12px; }
-@media (max-width: 640px) { .cl-grade { grid-template-columns: 1fr; } }
-.cl-form-acoes { display: flex; justify-content: flex-end; gap: 8px; }
-.cl-erro { color: var(--vp-c-danger-1); font-size: 14px; margin: 0; }
+.cat + .cat { margin-top: 2px; }
+.cat__linha { display: flex; align-items: center; border-radius: var(--r-md); }
+.cat__nome { flex: 1; font-weight: 500; color: var(--p-ink); }
+.cat__abrir { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-md); color: var(--p-muted); transition: background-color var(--m-out) var(--ease), color var(--m-out) var(--ease); }
+@media (hover: hover) and (pointer: fine) { .cat__abrir:hover { background: var(--tint); color: var(--p-ink); } }
+.cat__abrir svg { transition: transform var(--m-panel) var(--ease); }
+.cat__abrir svg.girado { transform: rotate(90deg); }
+.cat__campos { list-style: none; margin: 2px 0 var(--s-2) 17px; padding: 0 0 0 var(--s-2); border-left: 1px solid var(--line); }
+.item--campo { font-size: var(--t-small); line-height: 1.35; padding-top: var(--s-2); padding-bottom: var(--s-2); }
+.item--campo.zerado .num { opacity: .5; }
 
-/* filtros */
-.cl-filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 24px; }
-.cl-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--vp-c-text-2); }
-.cl-filtros select, .cl-filtros input { border: 1px solid var(--vp-c-divider); border-radius: 8px; padding: 6px 10px; font-size: 14px; font-weight: 400; color: var(--vp-c-text-1); background: var(--vp-c-bg); min-width: 140px; }
-.cl-busca { flex: 1; min-width: 200px; }
-.cl-limpar { font-size: 13px; color: var(--vp-c-brand-1); padding: 6px 4px; }
+.ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); flex: none; display: inline-block; }
 
-.cl-vazio { color: var(--vp-c-text-2); padding: 32px 0; text-align: center; }
+/* ---------- cabeçalho do conteúdo ---------- */
+.cabeca { margin-bottom: var(--s-6); }
+.cabeca__acima { margin: 0 0 var(--s-2); font-size: var(--t-label); font-weight: 500; color: var(--p-muted); }
+.cabeca h1 { font-size: var(--t-h1); line-height: 1.1; }
+.cabeca__conta { margin: var(--s-2) 0 0; font-size: var(--t-small); color: var(--p-muted); }
 
-/* lista */
-.cl-dia { margin-bottom: 28px; }
-.cl-dia h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--vp-c-text-2); margin: 0 0 10px; }
-.cl-item { border: 1px solid var(--vp-c-divider); border-left: 3px solid var(--cor); border-radius: 8px; margin-bottom: 8px; background: var(--vp-c-bg); }
-.cl-cab { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; text-align: left; padding: 12px 16px; }
-.cl-tipo { grid-column: 1; font-size: 12px; font-weight: 600; color: var(--cor); }
-.cl-titulo { grid-column: 1; font-size: 15px; color: var(--vp-c-text-1); }
-.cl-meta { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.cl-chip { font-size: 12px; color: var(--vp-c-text-2); background: var(--vp-c-default-soft); border-radius: 6px; padding: 1px 8px; }
-.cl-seta { grid-column: 2; grid-row: 1 / span 3; align-self: center; font-size: 20px; color: var(--vp-c-text-3); width: 20px; text-align: center; }
-.cl-corpo { padding: 0 16px 12px; border-top: 1px solid var(--vp-c-divider); }
-.cl-corpo :deep(h2) { font-size: 15px; margin: 16px 0 6px; padding: 0; border: 0; letter-spacing: 0; line-height: 1.4; }
-.cl-corpo :deep(h3) { font-size: 14px; margin: 12px 0 4px; }
-.cl-corpo :deep(p), .cl-corpo :deep(ul) { margin: 6px 0; }
-.cl-rodape { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--vp-c-divider); font-size: 12px; color: var(--vp-c-text-3); }
-.cl-botoes { display: flex; gap: 6px; }
-.cl-botoes button { border: 1px solid var(--vp-c-divider); border-radius: 6px; padding: 3px 12px; font-size: 13px; color: var(--vp-c-text-1); }
-.cl-botoes button:hover { border-color: var(--vp-c-text-3); }
-.cl-botoes .cl-perigo { color: var(--vp-c-danger-1); }
+/* ---------- painel do formulário ---------- */
+.painel { background: var(--p-surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.form { padding: var(--s-6); margin-bottom: var(--s-7); display: flex; flex-direction: column; gap: var(--s-5); scroll-margin-top: calc(var(--nav) + var(--s-4)); }
+.form h2 { font-size: 24px; line-height: 1.2; }
+.escolha { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.escolha legend { font-size: var(--t-small); font-weight: 500; margin-bottom: var(--s-3); padding: 0; }
+.opcao {
+  position: relative; min-height: 44px; display: inline-flex; align-items: center; gap: var(--s-2);
+  padding: 0 var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--r-btn);
+  font-size: 15px; cursor: pointer; background: var(--p-bg);
+  transition: border-color var(--m-out) var(--ease), background-color var(--m-out) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) { .opcao:hover { border-color: color-mix(in srgb, var(--p-ink) 42%, transparent); transition-duration: var(--m-in); } }
+.opcao.ativo { border-color: var(--p-action); background: color-mix(in srgb, var(--p-action) 12%, var(--p-bg)); }
+.opcao input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.opcao:has(input:focus-visible) { outline: 2px solid var(--p-action); outline-offset: 2px; }
+.grade3 { display: grid; grid-template-columns: 180px 1fr 1fr; gap: var(--s-4); }
+.form__acoes { display: flex; justify-content: flex-end; gap: var(--s-3); }
+.erro { margin: 0; color: var(--p-danger); font-size: var(--t-small); }
+@media (max-width: 640px) {
+  .form { padding: var(--s-5) var(--s-4); }
+  .grade3 { grid-template-columns: 1fr; }
+  .form__acoes { flex-direction: column-reverse; }
+  .form__acoes .btn { width: 100%; }
+}
+
+/* ---------- filtros ---------- */
+.filtros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: end; margin-bottom: var(--s-7); }
+.filtros__busca { grid-column: 1 / -2; }
+.filtros .btn { align-self: end; }
+@media (max-width: 1180px) { .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } .filtros__busca { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .filtros { grid-template-columns: 1fr; gap: var(--s-3); } .filtros .btn { width: 100%; } }
+
+.aviso { color: var(--p-muted); padding: var(--s-7) 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--s-4); }
+.aviso p { margin: 0; }
+
+/* ---------- lista ---------- */
+.dia { margin-bottom: var(--s-6); }
+.dia__data { font: 500 var(--t-small)/1.3 var(--font-text); letter-spacing: 0; color: var(--p-muted); margin: 0 0 var(--s-3); }
+
+.cartao {
+  background: var(--p-surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+  margin-bottom: var(--s-3);
+  transition: transform 120ms var(--ease), border-color 120ms var(--ease), box-shadow 120ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cartao:not(.aberto):hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: 0 8px 24px color-mix(in srgb, #000 10%, transparent); transition-duration: 180ms; }
+}
+.cartao__cab { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: var(--s-1) var(--s-4); padding: var(--s-4) var(--s-5); text-align: left; border-radius: var(--r-lg); }
+.cartao__tipo { grid-column: 1; display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--t-label); font-weight: 500; color: var(--p-muted); }
+.cartao__tipo .sep { opacity: .6; }
+.cartao__titulo { grid-column: 1; font: 500 var(--t-h3)/1.35 var(--font-text); letter-spacing: 0; color: var(--p-ink); }
+.cartao__meta { grid-column: 1; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); font-size: var(--t-small); color: var(--p-muted); }
+.cartao__meta span + span::before { content: '·'; margin-right: var(--s-4); opacity: .6; }
+.cartao__seta { grid-column: 2; grid-row: 1 / span 3; align-self: center; color: var(--p-muted); transition: transform var(--m-panel) var(--ease); }
+.cartao.aberto .cartao__seta { transform: rotate(180deg); }
+.cartao__corpo { padding: var(--s-2) var(--s-5) var(--s-5); border-top: 1px solid var(--line); }
+.cartao__pe { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); flex-wrap: wrap; margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--line); font-size: var(--t-label); color: var(--p-muted); }
+.cartao__botoes { display: flex; gap: var(--s-2); }
+.btn--perigo { color: var(--p-danger); }
+@media (max-width: 640px) {
+  .cartao__cab { padding: var(--s-4); }
+  .cartao__corpo { padding: var(--s-2) var(--s-4) var(--s-4); }
+  .cartao__botoes, .cartao__botoes .btn { width: 100%; }
+  .cartao__botoes .btn { flex: 1; }
+}
 </style>

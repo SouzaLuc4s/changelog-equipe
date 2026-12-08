@@ -2,75 +2,100 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
-  <title>Criar conta — Changelog da Equipe</title>
-  <style>
-    :root { color-scheme: light dark; --fundo: #f6f6f7; --card: #fff; --texto: #1f2328; --sutil: #67676c; --borda: #e2e2e3; --marca: #3451b2; }
-    @media (prefers-color-scheme: dark) { :root { --fundo: #1b1b1f; --card: #202127; --texto: #dfdfd6; --sutil: #98989f; --borda: #2e2e32; --marca: #a8b1ff; } }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--fundo); color: var(--texto); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px 0; }
-    form { width: min(380px, 92vw); background: var(--card); border: 1px solid var(--borda); border-radius: 12px; padding: 28px; }
-    h1 { font-size: 20px; margin: 0 0 4px; }
-    p { margin: 0 0 16px; color: var(--sutil); }
-    label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
-    small { display: block; font-size: 12px; color: var(--sutil); margin-top: 4px; }
-    input { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
-    input:focus { outline: 2px solid var(--marca); outline-offset: 1px; }
-    button { width: 100%; margin-top: 20px; padding: 10px; border: 0; border-radius: 8px; background: var(--marca); color: var(--card); font: inherit; font-weight: 600; cursor: pointer; }
-    .rodape { margin: 18px 0 0; font-size: 13px; text-align: center; }
-    a { color: var(--marca); font-weight: 600; }
-    .erro { display: none; margin-top: 14px; padding: 8px 12px; border-radius: 8px; background: #fde8e8; color: #9b1c1c; font-size: 13px; }
-  </style>
+  <meta name="theme-color" content="#0a0d14">
+  <title>Criar conta · Changelog da Equipe</title>
+  <meta name="description" content="Cadastro da equipe no registro de alterações dos chatbots, com código de convite.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..700&family=Figtree:wght@400..600&display=swap">
+  <link rel="stylesheet" href="/auth.css">
 </head>
 <body>
-  <form method="post" action="/api/cadastro" id="form">
-    <h1>Criar conta</h1>
-    <p>Peça o código de convite para quem administra o changelog.</p>
+  <section class="lado">
+    <span class="marca"><img src="/favicon.svg" alt="" width="24" height="24"> Changelog da Equipe</span>
+    <div>
+      <h1>Sua conta no changelog dos chatbots.</h1>
+      <p>Com o código de convite da equipe, você registra e consulta as alterações de todas as operações.</p>
+    </div>
+    <ul class="tipos" aria-label="Categorias">
+      <li><i style="--c:#fb7185"></i>Agente de IA</li>
+      <li><i style="--c:#60a5fa"></i>Conteúdo</li>
+      <li><i style="--c:#fb923c"></i>Ação</li>
+      <li><i style="--c:#facc15"></i>Condição</li>
+      <li><i style="--c:#34d399"></i>Integração</li>
+      <li><i style="--c:#22d3ee"></i>Código</li>
+    </ul>
+  </section>
 
-    <label for="nome">Seu nome</label>
-    <input id="nome" name="nome" maxlength="80" autocomplete="name" required autofocus>
+  <main class="area">
+    <form method="post" action="/api/cadastro" id="form" novalidate>
+      <h2>Criar conta</h2>
+      <p>Peça o código de convite a quem administra o changelog.</p>
+      <div class="campo">
+        <label for="nome">Seu nome</label>
+        <input id="nome" name="nome" maxlength="80" autocomplete="name" required autofocus>
+      </div>
+      <div class="campo">
+        <label for="usuario">Usuário</label>
+        <input id="usuario" name="usuario" minlength="2" maxlength="40" pattern="[a-z0-9\-]+" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="usuario-dica">
+        <small id="usuario-dica">Letras minúsculas, números e hífen, como maria-silva.</small>
+      </div>
+      <div class="campo">
+        <label for="senha">Senha</label>
+        <input id="senha" name="senha" type="password" minlength="8" autocomplete="new-password" required aria-describedby="senha-dica">
+        <small id="senha-dica">Pelo menos 8 caracteres.</small>
+      </div>
+      <div class="campo">
+        <label for="confirmar">Repita a senha</label>
+        <input id="confirmar" name="confirmar" type="password" minlength="8" autocomplete="new-password" required>
+      </div>
+      <div class="campo">
+        <label for="convite">Código de convite</label>
+        <input id="convite" name="convite" autocomplete="off" spellcheck="false" required>
+      </div>
+      <button class="btn" type="submit">Criar minha conta</button>
+      <p class="status" id="status" role="status" hidden></p>
+      <p class="troca">Já tem conta? <a class="link" href="/login">Entrar com usuário e senha</a></p>
+    </form>
+  </main>
 
-    <label for="usuario">Usuário</label>
-    <input id="usuario" name="usuario" minlength="2" maxlength="40" pattern="[a-z0-9\-]+" autocomplete="username" autocapitalize="none" required>
-    <small>Só letras minúsculas, números e hífen. Ex.: maria-silva</small>
-
-    <label for="senha">Senha</label>
-    <input id="senha" name="senha" type="password" minlength="8" autocomplete="new-password" required>
-    <small>Mínimo de 8 caracteres.</small>
-
-    <label for="confirmar">Confirmar senha</label>
-    <input id="confirmar" name="confirmar" type="password" minlength="8" autocomplete="new-password" required>
-
-    <label for="convite">Código de convite</label>
-    <input id="convite" name="convite" autocomplete="off" required>
-
-    <button type="submit">Criar conta</button>
-    <div class="erro" id="erro"></div>
-    <p class="rodape">Já tem conta? <a href="/login">Entrar</a></p>
-  </form>
   <script>
     const q = new URLSearchParams(location.search)
     const $ = (id) => document.getElementById(id)
     if (q.get('usuario')) $('usuario').value = q.get('usuario')
     if (q.get('nome')) $('nome').value = q.get('nome')
     const msgs = {
-      convite: 'Código de convite inválido.',
-      'sem-convite': 'O cadastro ainda não foi liberado (falta definir o código de convite).',
-      usuario: 'Usuário inválido: use 2 a 40 caracteres, só letras minúsculas, números e hífen.',
-      nome: 'Informe seu nome (até 80 caracteres).',
-      senha: 'A senha precisa ter pelo menos 8 caracteres.',
-      confirmar: 'As senhas não conferem.',
+      convite: 'O código de convite não confere.',
+      'sem-convite': 'O cadastro ainda não foi liberado: falta definir o código de convite.',
+      usuario: 'Usuário com 2 a 40 caracteres: letras minúsculas, números e hífen.',
+      nome: 'Escreva seu nome, com até 80 caracteres.',
+      senha: 'A senha precisa de pelo menos 8 caracteres.',
+      confirmar: 'As duas senhas não são iguais.',
       existe: 'Esse usuário já existe. Escolha outro ou entre com ele.',
-      servidor: 'Erro no servidor. Tente de novo em instantes.'
+      servidor: 'O servidor não respondeu. Tente de novo em instantes.'
     }
-    if (q.get('erro')) { $('erro').textContent = msgs[q.get('erro')] || 'Não foi possível criar a conta.'; $('erro').style.display = 'block' }
+    const mostrar = (txt) => { $('status').textContent = txt; $('status').hidden = false }
+    if (q.get('erro')) mostrar(msgs[q.get('erro')] || 'Não deu para criar a conta.')
     $('usuario').addEventListener('input', (e) => { e.target.value = e.target.value.toLowerCase() })
     $('form').addEventListener('submit', (e) => {
+      const f = e.target
+      const invalido = [...f.querySelectorAll('input[required]')].find((i) => !i.checkValidity())
+      if (invalido) {
+        e.preventDefault()
+        const id = invalido.id
+        mostrar(id === 'usuario' ? msgs.usuario : id === 'senha' || id === 'confirmar' ? msgs.senha : id === 'nome' ? msgs.nome : 'Preencha o código de convite.')
+        invalido.setAttribute('aria-invalid', 'true')
+        invalido.focus()
+        return
+      }
       if ($('senha').value !== $('confirmar').value) {
         e.preventDefault()
-        $('erro').textContent = msgs.confirmar
-        $('erro').style.display = 'block'
+        mostrar(msgs.confirmar)
+        $('confirmar').setAttribute('aria-invalid', 'true')
+        $('confirmar').focus()
       }
     })
   </script>
