@@ -151,7 +151,9 @@ async function prepararRegistro() {
   const id = q.get('id')
   if (id) {
     const e = entradas.value.find((x) => x.id === id)
-    if (e) {
+    if (e && e.membro !== eu.value?.u) {
+      erroForm.value = `Só ${e.nomeMembro}, que registrou essa alteração, pode editá-la. Você pode registrar uma nova.`
+    } else if (e) {
       editando.value = e.id
       form.value = { data: e.data, tipo: e.tipo, campo: e.campo, operacao: e.operacao, ambiente: e.ambiente || '', chatbot: e.chatbot, titulo: e.titulo, detalhes: e.detalhes }
     } else if (!falha.value) {
@@ -514,9 +516,9 @@ function sair() {
                   Registrada em {{ quando(e.criadoEm) }}
                   <template v-if="e.atualizadoEm !== e.criadoEm"> · editada em {{ quando(e.atualizadoEm) }}<template v-if="e.editadoPor"> por {{ e.editadoPor }}</template></template>
                 </span>
-                <span class="cartao__botoes">
+                <span v-if="e.membro === eu?.u" class="cartao__botoes">
                   <button type="button" class="btn btn--secondary" @click="editar(e)">Editar</button>
-                  <button v-if="e.membro === eu?.u" type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
+                  <button type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
                 </span>
               </footer>
             </div>

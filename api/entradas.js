@@ -1,4 +1,4 @@
-// /api/entradas — todos veem e editam tudo; cada um exclui só o que registrou.
+// /api/entradas — todos veem tudo; cada um edita e exclui só o que registrou.
 //   GET              → { eu, entradas }
 //   POST   {campos}  → cria uma alteração em nome do usuário logado
 //   PUT    ?id=      → edita
@@ -87,7 +87,8 @@ export function PUT(request) {
     if (!ID_RE.test(id)) return erro('Alteração não encontrada.', 404)
     const [v, msg] = validar(await corpo(request))
     if (msg) return erro(msg)
-    const e = await atualizarEntrada(id, { ...v, atualizado_em: new Date().toISOString(), editado_por: eu.u })
+    const e = await atualizarEntrada(id, eu.u, { ...v, atualizado_em: new Date().toISOString(), editado_por: eu.u })
+    if (e === 'outro') return erro('Só quem registrou a alteração pode editá-la.', 403)
     return e ? json({ entrada: comHtml(e) }) : erro('Alteração não encontrada.', 404)
   })
 }

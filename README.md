@@ -2,7 +2,7 @@
 
 Site em VitePress, publicado na Vercel, com cadastro e login pelo próprio site.
 Usuários e alterações ficam no **Supabase** (ligado ao projeto pelo Marketplace da Vercel).
-Todos os usuários veem, registram e editam qualquer alteração; cada um só exclui as que registrou.
+Todos os usuários veem e registram alterações; cada um só edita e exclui as que registrou.
 
 ## Como a equipe usa
 
