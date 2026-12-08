@@ -12,6 +12,8 @@ const registro = computed(() => props.tela === 'registro' || props.tela === 'det
 const conexao = computed(() => props.tela === 'claude')
 const lixeira = computed(() => props.tela === 'lixeira')
 // Páginas sem a lista (formulário, Claude, lixeira): o menu e o topo levam de volta para ela.
+// Os links internos com @click.prevent levam target="_self": assim o roteador do VitePress
+// (que captura cliques em links antes do Vue) os ignora, e "Cancelar" no aviso de saída funciona.
 const foraDaLista = computed(() => registro.value || conexao.value || lixeira.value)
 const detalhe = computed(() => props.tela === 'detalhe')
 const vendo = ref(null) // alteração aberta no detalhe
@@ -249,8 +251,14 @@ async function prepararRegistro() {
   nextTick(() => refForm.value?.querySelector('input[name="tipo"]:checked, input[name="tipo"]')?.focus())
 }
 
+// Sair de uma página para outra. Só o formulário de registrar ou editar pergunta antes,
+// e só se algo foi escrito; nas outras páginas (lista, detalhe, lixeira, Claude) sai direto.
 function sairDoRegistro(destino = '/') {
-  if (JSON.stringify(form.value) !== formInicial && !confirm('Sair sem registrar? O que você escreveu será descartado.')) return
+  const formAberto = registro.value && !detalhe.value
+  if (formAberto && JSON.stringify(form.value) !== formInicial) {
+    const msg = editando.value ? 'Sair sem salvar? As mudanças na alteração serão descartadas.' : 'Sair sem registrar? O que você escreveu será descartado.'
+    if (!confirm(msg)) return
+  }
   formInicial = JSON.stringify(form.value)
   router.go(destino)
 }
@@ -559,7 +567,7 @@ function sair() {
       >
         <span /><span /><span />
       </button>
-      <a class="marca" href="/" aria-label="Changelog Devsky: ver todas as alterações" @click.prevent="irInicio"><img src="/logo-chatx.png" alt="" width="62" height="28" /><span class="marca__nome">Changelog Devsky</span></a>
+      <a class="marca" href="/" target="_self" aria-label="Changelog Devsky: ver todas as alterações" @click.prevent="irInicio"><img src="/logo-chatx.png" alt="" width="62" height="28" /><span class="marca__nome">Changelog Devsky</span></a>
       <button v-if="!registro" class="btn btn--primary topo__novo" type="button" @click="novo">Registrar alteração</button>
     </header>
 
@@ -602,11 +610,11 @@ function sair() {
         </div>
       </nav>
 
-      <a class="lateral__claude" href="/lixeira" :aria-current="lixeira ? 'page' : undefined" @click.prevent="lixeira ? fecharMenuMovel() : sairDoRegistro('/lixeira')">
+      <a class="lateral__claude" href="/lixeira" target="_self" :aria-current="lixeira ? 'page' : undefined" @click.prevent="lixeira ? fecharMenuMovel() : sairDoRegistro('/lixeira')">
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v3.5M9 7v3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         Lixeira
       </a>
-      <a class="lateral__claude" href="/claude" :aria-current="conexao ? 'page' : undefined" @click.prevent="conexao ? fecharMenuMovel() : sairDoRegistro('/claude')">
+      <a class="lateral__claude" href="/claude" target="_self" :aria-current="conexao ? 'page' : undefined" @click.prevent="conexao ? fecharMenuMovel() : sairDoRegistro('/claude')">
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.5 2.5 0 013.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 01-3.5-3.5L5.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
         Conectar ao Claude
       </a>
@@ -620,13 +628,13 @@ function sair() {
     <main id="conteudo" class="principal" tabindex="-1">
       <div class="miolo">
         <header v-if="conexao" class="cabeca">
-          <a class="voltar link" href="/" @click.prevent="irInicio">← Voltar para as alterações</a>
+          <a class="voltar link" href="/" target="_self" @click.prevent="irInicio">← Voltar para as alterações</a>
           <p class="rotulo">Integração — Claude</p>
           <h1>Conectar ao Claude</h1>
           <p class="cabeca__texto">Com um token pessoal, o Claude registra no changelog as alterações que fizer com você nos chatbots do ChatX. Ele mostra o rascunho e só envia depois do seu ok, sempre no seu nome. O token registra e edita só as suas alterações, não exclui nada e pode ser revogado aqui a qualquer momento.</p>
         </header>
         <header v-else-if="detalhe" class="cabeca">
-          <a class="voltar link" href="/" @click.prevent="fechar">← Voltar para as alterações</a>
+          <a class="voltar link" href="/" target="_self" @click.prevent="fechar">← Voltar para as alterações</a>
           <p class="rotulo">Consulta — detalhe da alteração</p>
           <h1>Detalhe da alteração</h1>
           <p class="cabeca__conta" v-if="vendo">
@@ -634,13 +642,13 @@ function sair() {
           </p>
         </header>
         <header v-else-if="registro" class="cabeca">
-          <a class="voltar link" href="/" @click.prevent="fechar">← Voltar para as alterações</a>
+          <a class="voltar link" href="/" target="_self" @click.prevent="fechar">← Voltar para as alterações</a>
           <p class="rotulo">Registro — {{ editando ? 'editar alteração' : 'nova alteração' }}</p>
           <h1>{{ editando ? 'Editar alteração' : 'Registrar alteração' }}</h1>
           <p class="cabeca__conta">Ao salvar ou cancelar, você volta para a lista de alterações.</p>
         </header>
         <header v-else-if="lixeira" class="cabeca">
-          <a class="voltar link" href="/" @click.prevent="irInicio">← Voltar para as alterações</a>
+          <a class="voltar link" href="/" target="_self" @click.prevent="irInicio">← Voltar para as alterações</a>
           <p class="rotulo">Consulta — suas alterações excluídas</p>
           <h1>Lixeira</h1>
           <p class="cabeca__texto">As alterações que você exclui ficam aqui por 30 dias, fora da lista, dos filtros e do Claude. Restaure para devolvê-las à lista ou exclua de vez. Cada pessoa vê só a própria lixeira.</p>
