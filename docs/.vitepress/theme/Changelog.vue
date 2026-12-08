@@ -3,9 +3,12 @@ import { computed, onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
 import { useRouter } from 'vitepress'
 import { CATEGORIAS } from '../../../lib/tipos.js'
 
-// A mesma tela serve duas páginas: a lista (/) e o registro (/registrar).
+// A mesma tela serve três páginas: a lista (/), o registro (/registrar) e o detalhe
+// de uma alteração (/alteracao?id=), que é o formulário do registro só para leitura.
 const props = defineProps({ tela: { type: String, default: 'lista' } })
-const registro = computed(() => props.tela === 'registro')
+const registro = computed(() => props.tela !== 'lista') // páginas com o formulário
+const detalhe = computed(() => props.tela === 'detalhe')
+const vendo = ref(null) // alteração aberta no detalhe
 const router = useRouter()
 const CHAVE_AVISO = 'cl-aviso'
 const aviso = ref('')
@@ -149,6 +152,15 @@ async function prepararRegistro() {
   const q = new URLSearchParams(location.search)
   await carregar()
   const id = q.get('id')
+  if (detalhe.value) {
+    const e = entradas.value.find((x) => x.id === id)
+    if (e) {
+      vendo.value = e
+      form.value = { data: e.data, tipo: e.tipo, campo: e.campo, operacao: e.operacao, ambiente: e.ambiente || '', chatbot: e.chatbot, titulo: e.titulo, detalhes: e.detalhes }
+    }
+    formInicial = JSON.stringify(form.value)
+    return
+  }
   if (id) {
     const e = entradas.value.find((x) => x.id === id)
     if (e && e.membro !== eu.value?.u) {
@@ -190,6 +202,13 @@ function editar(e) {
   router.go(`/registrar?id=${encodeURIComponent(e.id)}`)
 }
 
+function verDetalhe(e) {
+  router.go(`/alteracao?id=${encodeURIComponent(e.id)}`)
+}
+
+// No detalhe, a caixa de Detalhes cresce até caber o texto todo.
+const linhasDetalhes = computed(() => (detalhe.value ? Math.max(8, form.value.detalhes.split('\n').length + 1) : 16))
+
 function fechar() {
   sairDoRegistro('/')
 }
@@ -214,6 +233,7 @@ function escolherCampo(c) {
 }
 
 async function enviar() {
+  if (detalhe.value) return
   if (!form.value.tipo || !form.value.campo) {
     erroForm.value = 'Escolha o bloco e o que foi alterado.'
     return
@@ -397,7 +417,15 @@ function sair() {
     <!-- ===== conteúdo ===== -->
     <main id="conteudo" class="principal" tabindex="-1">
       <div class="miolo">
-        <header v-if="registro" class="cabeca">
+        <header v-if="detalhe" class="cabeca">
+          <a class="voltar link" href="/" @click.prevent="fechar">← Voltar para as alterações</a>
+          <p class="rotulo">Consulta — detalhe da alteração</p>
+          <h1>Detalhe da alteração</h1>
+          <p class="cabeca__conta" v-if="vendo">
+            Registrada por {{ vendo.nomeMembro }} em {{ quando(vendo.criadoEm) }}<template v-if="vendo.atualizadoEm !== vendo.criadoEm"> · editada em {{ quando(vendo.atualizadoEm) }}</template>
+          </p>
+        </header>
+        <header v-else-if="registro" class="cabeca">
           <a class="voltar link" href="/" @click.prevent="fechar">← Voltar para as alterações</a>
           <p class="rotulo">Registro — {{ editando ? 'editar alteração' : 'nova alteração' }}</p>
           <h1>{{ editando ? 'Editar alteração' : 'Registrar alteração' }}</h1>
@@ -414,13 +442,17 @@ function sair() {
         <p v-if="aviso" class="aviso-ok" role="status">{{ aviso }}</p>
 
         <p v-if="registro && carregando" class="aviso">Carregando…</p>
-        <form v-else-if="registro" ref="refForm" class="painel form" @submit.prevent="enviar">
-          <div class="term-barra" aria-hidden="true"><i /><i /><i />zsh — {{ editando ? 'editar' : 'registrar' }}@changelog</div>
+        <div v-else-if="detalhe && !vendo" class="aviso">
+          <p>{{ falha ? `Não deu para carregar a alteração: ${falha}` : 'Essa alteração não existe mais.' }}</p>
+          <button class="btn btn--secondary" type="button" @click="fechar">Voltar para as alterações</button>
+        </div>
+        <form v-else-if="registro" ref="refForm" class="painel form" :class="{ 'form--leitura': detalhe }" :aria-label="detalhe ? 'Alteração (somente leitura)' : undefined" @submit.prevent="enviar">
+          <div class="term-barra" aria-hidden="true"><i /><i /><i />zsh — {{ detalhe ? 'consulta' : editando ? 'editar' : 'registrar' }}@changelog</div>
 
           <fieldset class="escolha">
             <legend>Bloco ou parte do fluxo</legend>
             <label v-for="(cat, k) in CATEGORIAS" :key="k" class="opcao" :class="{ ativo: form.tipo === k }" :style="{ '--cor': cat.cor }">
-              <input type="radio" name="tipo" :value="k" :checked="form.tipo === k" @change="escolherTipo(k)" />
+              <input type="radio" name="tipo" :value="k" :checked="form.tipo === k" :disabled="detalhe" @change="escolherTipo(k)" />
               <i class="ponto" /> {{ cat.rotulo }}
             </label>
           </fieldset>
@@ -428,29 +460,33 @@ function sair() {
           <fieldset v-if="form.tipo" class="escolha">
             <legend>O que foi alterado</legend>
             <label v-for="(f, ck) in CATEGORIAS[form.tipo].campos" :key="ck" class="opcao" :class="{ ativo: form.campo === ck }" :style="{ '--cor': CATEGORIAS[form.tipo].cor }">
-              <input type="radio" name="campo" :value="ck" :checked="form.campo === ck" @change="escolherCampo(ck)" />
+              <input type="radio" name="campo" :value="ck" :checked="form.campo === ck" :disabled="detalhe" @change="escolherCampo(ck)" />
               {{ f.rotulo }}
             </label>
           </fieldset>
 
           <div class="grade3">
-            <label class="campo"><span>Data</span><input v-model="form.data" type="date" required /></label>
-            <label class="campo"><span>Ambiente</span><input v-model="form.ambiente" list="cl-ambs" maxlength="100" placeholder="genesistelecom" required /></label>
-            <label class="campo"><span>Operação</span><input v-model="form.operacao" list="cl-ops" maxlength="100" placeholder="Bela Car" required /></label>
-            <label class="campo"><span>Chatbot <small>opcional</small></span><input v-model="form.chatbot" list="cl-bots" maxlength="100" placeholder="SDR vendas" /></label>
+            <label class="campo"><span>Data</span><input v-model="form.data" type="date" required :readonly="detalhe" /></label>
+            <label class="campo"><span>Ambiente</span><input v-model="form.ambiente" :list="detalhe ? undefined : 'cl-ambs'" maxlength="100" :placeholder="detalhe ? '—' : 'genesistelecom'" required :readonly="detalhe" /></label>
+            <label class="campo"><span>Operação</span><input v-model="form.operacao" :list="detalhe ? undefined : 'cl-ops'" maxlength="100" placeholder="Bela Car" required :readonly="detalhe" /></label>
+            <label class="campo"><span>Chatbot <small v-if="!detalhe">opcional</small></span><input v-model="form.chatbot" :list="detalhe ? undefined : 'cl-bots'" maxlength="100" :placeholder="detalhe ? '—' : 'SDR vendas'" :readonly="detalhe" /></label>
           </div>
           <datalist id="cl-ops"><option v-for="o in operacoes" :key="o" :value="o" /></datalist>
           <datalist id="cl-ambs"><option v-for="a in ambientes" :key="a" :value="a" /></datalist>
           <datalist id="cl-bots"><option v-for="b in chatbots" :key="b" :value="b" /></datalist>
 
-          <label class="campo"><span>Título</span><input v-model="form.titulo" maxlength="200" placeholder="Resumo da alteração em uma linha" required /></label>
+          <label class="campo"><span>Título</span><input v-model="form.titulo" maxlength="200" placeholder="Resumo da alteração em uma linha" required :readonly="detalhe" /></label>
           <label class="campo">
-            <span>Detalhes <small>Markdown; o modelo entra ao escolher o que foi alterado</small></span>
-            <textarea v-model="form.detalhes" rows="16" maxlength="20000" />
+            <span>Detalhes <small v-if="!detalhe">Markdown; o modelo entra ao escolher o que foi alterado</small></span>
+            <textarea v-model="form.detalhes" :rows="linhasDetalhes" maxlength="20000" :readonly="detalhe" />
           </label>
 
           <p v-if="erroForm" class="erro" role="alert">{{ erroForm }}</p>
-          <div class="form__acoes">
+          <div v-if="detalhe" class="form__acoes">
+            <button type="button" class="btn btn--secondary" @click="fechar">Voltar</button>
+            <button v-if="vendo.membro === eu?.u" type="button" class="btn btn--primary" @click="editar(vendo)">Editar alteração</button>
+          </div>
+          <div v-else class="form__acoes">
             <button type="button" class="btn btn--secondary" @click="fechar">Cancelar</button>
             <button type="submit" class="btn btn--primary" :disabled="salvando">{{ salvando ? 'Salvando…' : editando ? 'Salvar alteração' : 'Registrar alteração' }}</button>
           </div>
@@ -516,9 +552,12 @@ function sair() {
                   Registrada em {{ quando(e.criadoEm) }}
                   <template v-if="e.atualizadoEm !== e.criadoEm"> · editada em {{ quando(e.atualizadoEm) }}<template v-if="e.editadoPor"> por {{ e.editadoPor }}</template></template>
                 </span>
-                <span v-if="e.membro === eu?.u" class="cartao__botoes">
-                  <button type="button" class="btn btn--secondary" @click="editar(e)">Editar</button>
-                  <button type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
+                <span class="cartao__botoes">
+                  <button type="button" class="btn btn--secondary" @click="verDetalhe(e)">Ver detalhes</button>
+                  <template v-if="e.membro === eu?.u">
+                    <button type="button" class="btn btn--secondary" @click="editar(e)">Editar</button>
+                    <button type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
+                  </template>
                 </span>
               </footer>
             </div>
@@ -676,6 +715,12 @@ function sair() {
 .opcao.ativo { border-color: var(--p-action); background: color-mix(in srgb, var(--p-action) 12%, var(--p-bg)); }
 .opcao input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .opcao:has(input:focus-visible) { outline: 2px solid var(--p-action); outline-offset: 2px; }
+/* detalhe: o mesmo formulário, só para leitura */
+.form--leitura .opcao, .form--leitura .opcao input { cursor: default; }
+.form--leitura .opcao:not(.ativo) { opacity: .45; }
+.form--leitura .opcao:not(.ativo):hover { border-color: var(--line); }
+.form--leitura :is(input, textarea):read-only { background: color-mix(in srgb, var(--p-ink) 3%, transparent); }
+.form--leitura :is(input, textarea):read-only:focus { border-color: var(--line-strong); box-shadow: none; }
 .grade3 { display: grid; grid-template-columns: 170px repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
 @media (max-width: 1100px) { .grade3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .form__acoes { display: flex; justify-content: flex-end; gap: var(--s-3); }
