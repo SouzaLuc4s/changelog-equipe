@@ -2,6 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
 import { useRouter } from 'vitepress'
 import { CATEGORIAS } from '../../../lib/tipos.js'
+import { gerarPdfAlteracao } from './pdf.js'
 
 // A mesma tela serve três páginas: a lista (/), o registro (/registrar) e o detalhe
 // de uma alteração (/alteracao?id=), que é o formulário do registro só para leitura.
@@ -200,6 +201,10 @@ function novo() {
 
 function editar(e) {
   router.go(`/registrar?id=${encodeURIComponent(e.id)}`)
+}
+
+function exportarPdf(e) {
+  gerarPdfAlteracao(e, { bloco: CATEGORIAS[e.tipo]?.rotulo || e.tipo, campo: rotuloCampo(e), quando })
 }
 
 function verDetalhe(e) {
@@ -483,6 +488,7 @@ function sair() {
 
           <p v-if="erroForm" class="erro" role="alert">{{ erroForm }}</p>
           <div v-if="detalhe" class="form__acoes">
+            <button type="button" class="pdf form__pdf" title="Baixar PDF para analisar no Claude" @click="exportarPdf(vendo)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>Baixar PDF</button>
             <button type="button" class="btn btn--secondary" @click="fechar">Voltar</button>
             <button v-if="vendo.membro === eu?.u" type="button" class="btn btn--primary" @click="editar(vendo)">Editar alteração</button>
           </div>
@@ -553,6 +559,7 @@ function sair() {
                   <template v-if="e.atualizadoEm !== e.criadoEm"> · editada em {{ quando(e.atualizadoEm) }}<template v-if="e.editadoPor"> por {{ e.editadoPor }}</template></template>
                 </span>
                 <span class="cartao__botoes">
+                  <button type="button" class="pdf" :aria-label="`Baixar PDF da alteração ${e.titulo}`" title="Baixar PDF para analisar no Claude" @click="exportarPdf(e)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>PDF</button>
                   <button type="button" class="btn btn--secondary" @click="verDetalhe(e)">Ver detalhes</button>
                   <template v-if="e.membro === eu?.u">
                     <button type="button" class="btn btn--secondary" @click="editar(e)">Editar</button>
@@ -776,7 +783,15 @@ function sair() {
 .cartao.aberto .cartao__seta { transform: rotate(180deg); }
 .cartao__corpo { padding: var(--s-2) var(--s-5) var(--s-5); border-top: 1px solid var(--line); }
 .cartao__pe { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); flex-wrap: wrap; margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--line); font-size: var(--t-label); color: var(--p-muted); }
-.cartao__botoes { display: flex; gap: var(--s-2); }
+.cartao__botoes { display: flex; align-items: center; gap: var(--s-2); }
+/* PDF: discreto, só texto mono e ícone */
+.pdf {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px;
+  border: 0; border-radius: var(--r-sm); background: none; cursor: pointer;
+  font: 500 12px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--p-muted);
+}
+.pdf:hover, .pdf:focus-visible { color: var(--p-link); }
+.form__pdf { margin-right: auto; }
 .btn--perigo { color: var(--p-danger); }
 @media (max-width: 640px) {
   .cartao__cab { padding: var(--s-4); }
