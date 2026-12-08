@@ -341,7 +341,7 @@ async function enviar() {
 // Excluir manda para a lixeira: dá para desfazer na hora ou restaurar na página Lixeira.
 const desfazivel = ref(null) // última alteração mandada para a lixeira nesta tela
 async function remover(e) {
-  if (!confirm(`Mover a alteração "${e.titulo}" para a lixeira? Você pode restaurá-la na Lixeira por 30 dias.`)) return
+  if (!confirm(`Mover a alteração "${e.titulo}" para a lixeira? Dá para restaurá-la na Lixeira por 30 dias.`)) return
   try {
     await api('DELETE', `/api/entradas?id=${encodeURIComponent(e.id)}`)
     entradas.value = entradas.value.filter((x) => x.id !== e.id)
@@ -606,7 +606,7 @@ function sair() {
         </div>
       </nav>
 
-      <a class="lateral__claude" href="/lixeira" target="_self" :aria-current="lixeira ? 'page' : undefined" @click.prevent="lixeira ? fecharMenuMovel() : sairDoRegistro('/lixeira')">
+      <a v-if="eu?.podeExcluir" class="lateral__claude" href="/lixeira" target="_self" :aria-current="lixeira ? 'page' : undefined" @click.prevent="lixeira ? fecharMenuMovel() : sairDoRegistro('/lixeira')">
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v3.5M9 7v3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         Lixeira
       </a>
@@ -645,9 +645,9 @@ function sair() {
         </header>
         <header v-else-if="lixeira" class="cabeca">
           <a class="voltar link" href="/" target="_self" @click.prevent="irInicio">← Voltar para as alterações</a>
-          <p class="rotulo">Consulta — suas alterações excluídas</p>
+          <p class="rotulo">Administração — alterações excluídas</p>
           <h1>Lixeira</h1>
-          <p class="cabeca__texto">As alterações que você exclui ficam aqui por 30 dias, fora da lista, dos filtros e do Claude. Restaure para devolvê-las à lista ou exclua de vez. Cada pessoa vê só a própria lixeira.</p>
+          <p class="cabeca__texto">As alterações excluídas ficam aqui por 30 dias, fora da lista, dos filtros e do Claude. Restaure para devolvê-las à lista ou exclua de vez. Só o administrador vê a Lixeira e exclui alterações.</p>
         </header>
         <header v-else class="cabeca">
           <p class="rotulo">{{ caminho.acima }}</p>
@@ -764,7 +764,7 @@ function sair() {
             <p>Não deu para carregar a lixeira: {{ falha }}</p>
             <button class="btn btn--secondary" type="button" @click="prepararLixeira">Tentar de novo</button>
           </div>
-          <p v-else-if="!lixo.length" class="aviso">A sua lixeira está vazia.</p>
+          <p v-else-if="!lixo.length" class="aviso">A Lixeira está vazia.</p>
           <section v-else class="dia" aria-label="Alterações na lixeira">
             <article v-for="e in lixo" :key="e.id" class="cartao lixo" :style="{ '--cor': CATEGORIAS[e.tipo]?.cor }">
               <div class="cartao__cab">
@@ -775,6 +775,7 @@ function sair() {
                   <span v-if="e.ambiente">{{ e.ambiente }}</span>
                   <span>{{ e.operacao }}</span>
                   <span v-if="e.chatbot">{{ e.chatbot }}</span>
+                  <span>{{ e.nomeMembro }}</span>
                 </span>
               </div>
               <footer class="cartao__pe">
@@ -866,10 +867,8 @@ function sair() {
                 <span class="cartao__botoes">
                   <button type="button" class="pdf" :aria-label="`Baixar PDF da alteração ${e.titulo}`" title="Baixar PDF para analisar no Claude" @click="exportarPdf(e)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>PDF</button>
                   <button type="button" class="btn btn--secondary" @click="verDetalhe(e)">Ver detalhes</button>
-                  <template v-if="e.membro === eu?.u">
-                    <button type="button" class="btn btn--secondary" @click="editar(e)">Editar</button>
-                    <button type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
-                  </template>
+                  <button v-if="e.membro === eu?.u" type="button" class="btn btn--secondary" @click="editar(e)">Editar</button>
+                  <button v-if="eu?.podeExcluir" type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
                 </span>
               </footer>
             </div>
