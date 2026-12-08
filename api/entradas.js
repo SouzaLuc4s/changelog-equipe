@@ -28,6 +28,7 @@ function validar(c) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.data) || isNaN(Date.parse(v.data))) return [null, 'Data inválida.']
   if (!CATEGORIAS[v.tipo]) return [null, 'Escolha o tipo de bloco.']
   if (!campoValido(v.tipo, v.campo)) return [null, 'Escolha o que foi alterado.']
+  if (!v.ambiente) return [null, 'Informe o ambiente.']
   if (!v.operacao) return [null, 'Informe a operação.']
   if (!v.titulo) return [null, 'Informe o título.']
   if (v.operacao.length > 100 || v.ambiente.length > 100 || v.chatbot.length > 100) return [null, 'Operação, ambiente e chatbot com no máximo 100 caracteres.']

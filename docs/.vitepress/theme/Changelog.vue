@@ -433,8 +433,8 @@ function sair() {
 
           <div class="grade3">
             <label class="campo"><span>Data</span><input v-model="form.data" type="date" required /></label>
+            <label class="campo"><span>Ambiente</span><input v-model="form.ambiente" list="cl-ambs" maxlength="100" placeholder="genesistelecom" required /></label>
             <label class="campo"><span>Operação</span><input v-model="form.operacao" list="cl-ops" maxlength="100" placeholder="Bela Car" required /></label>
-            <label class="campo"><span>Ambiente <small>opcional</small></span><input v-model="form.ambiente" list="cl-ambs" maxlength="100" placeholder="genesistelecom" /></label>
             <label class="campo"><span>Chatbot <small>opcional</small></span><input v-model="form.chatbot" list="cl-bots" maxlength="100" placeholder="SDR vendas" /></label>
           </div>
           <datalist id="cl-ops"><option v-for="o in operacoes" :key="o" :value="o" /></datalist>
@@ -500,8 +500,8 @@ function sair() {
               <span class="cartao__tipo"><i class="ponto" /> {{ CATEGORIAS[e.tipo]?.rotulo || e.tipo }} <span class="sep">›</span> {{ rotuloCampo(e) }}</span>
               <h3 class="cartao__titulo">{{ e.titulo }}</h3>
               <span class="cartao__meta">
-                <span>{{ e.operacao }}</span>
                 <span v-if="e.ambiente">{{ e.ambiente }}</span>
+                <span>{{ e.operacao }}</span>
                 <span v-if="e.chatbot">{{ e.chatbot }}</span>
                 <span>{{ e.nomeMembro }}</span>
               </span>

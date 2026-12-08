@@ -101,5 +101,5 @@ grant execute on function public.encerrar_sessoes(text) to service_role;
 -- A tabela antiga de tentativas não é mais usada.
 drop table if exists public.tentativas_login;
 
--- Ambiente da alteração (ao lado da operação no registro). Opcional.
+-- Ambiente da alteração (antes da operação no registro). Obrigatório para novas alterações (conferido na API); as antigas ficam vazias.
 alter table public.entradas add column if not exists ambiente text not null default '';
