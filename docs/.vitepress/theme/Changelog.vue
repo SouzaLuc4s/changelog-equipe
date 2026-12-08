@@ -512,7 +512,7 @@ function sair() {
                 </span>
                 <span class="cartao__botoes">
                   <button type="button" class="btn btn--secondary" @click="editar(e)">Editar</button>
-                  <button type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
+                  <button v-if="e.membro === eu?.u" type="button" class="btn btn--secondary btn--perigo" @click="remover(e)">Excluir</button>
                 </span>
               </footer>
             </div>

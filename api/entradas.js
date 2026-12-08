@@ -1,4 +1,4 @@
-// /api/entradas — todos os usuários são admin: veem, editam e excluem tudo.
+// /api/entradas — todos veem e editam tudo; cada um exclui só o que registrou.
 //   GET              → { eu, entradas }
 //   POST   {campos}  → cria uma alteração em nome do usuário logado
 //   PUT    ?id=      → edita
@@ -91,9 +91,12 @@ export function PUT(request) {
 }
 
 export function DELETE(request) {
-  return comSessao(request, async () => {
+  return comSessao(request, async (eu) => {
     const id = idDe(request)
     if (!ID_RE.test(id)) return erro('Alteração não encontrada.', 404)
-    return (await excluirEntrada(id)) ? json({ ok: true }) : erro('Alteração não encontrada.', 404)
+    const r = await excluirEntrada(id, eu.u)
+    if (r === 'ok') return json({ ok: true })
+    if (r === 'outro') return erro('Só quem registrou a alteração pode excluí-la.', 403)
+    return erro('Alteração não encontrada.', 404)
   })
 }
