@@ -1,5 +1,5 @@
 ---
-title: Changelog da Equipe · alterações dos chatbots
+title: Changelog Devsky · alterações dos chatbots
 layout: page
 ---
 

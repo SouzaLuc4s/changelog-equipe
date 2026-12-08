@@ -1,4 +1,4 @@
-# Changelog da Equipe
+# Changelog Devsky
 
 Site em VitePress, publicado na Vercel, com cadastro e login pelo próprio site.
 Usuários e alterações ficam no **Supabase** (ligado ao projeto pelo Marketplace da Vercel).

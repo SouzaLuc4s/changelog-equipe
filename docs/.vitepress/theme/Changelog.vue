@@ -39,6 +39,12 @@ function escolherMenu(tipo = '', campo = '') {
   if (tipo) abertas.value = new Set([...abertas.value, tipo])
   fecharMenuMovel()
 }
+// O nome no topo volta à página inicial: todas as alterações, sem filtro.
+function irInicio() {
+  escolherMenu()
+  limpar()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 function alternarCategoria(tipo) {
   const s = new Set(abertas.value)
   s.has(tipo) ? s.delete(tipo) : s.add(tipo)
@@ -280,7 +286,7 @@ function sair() {
       >
         <span /><span /><span />
       </button>
-      <span class="marca"><img src="/logo.svg" alt="" width="24" height="24" /><span class="marca__nome">Changelog da Equipe</span></span>
+      <a class="marca" href="/" aria-label="Changelog Devsky: ver todas as alterações" @click.prevent="irInicio"><img src="/logo.svg" alt="" width="24" height="24" /><span class="marca__nome">Changelog Devsky</span></a>
       <button class="btn btn--primary topo__novo" type="button" @click="novo">Registrar alteração</button>
     </header>
 
@@ -462,6 +468,8 @@ function sair() {
 }
 .marca { display: inline-flex; align-items: center; gap: var(--s-3); font: 500 18px/1 var(--font-display); letter-spacing: -0.01em; white-space: nowrap; }
 .marca img { border-radius: var(--r-sm); }
+.marca { color: inherit; text-decoration: none; border-radius: var(--r-sm); transition: opacity var(--m-out) var(--ease); }
+@media (hover: hover) and (pointer: fine) { .marca:hover { opacity: .8; transition-duration: var(--m-in); } }
 .topo__novo { margin-left: auto; }
 
 /* três barrinhas */

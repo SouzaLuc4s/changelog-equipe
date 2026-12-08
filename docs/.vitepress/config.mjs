@@ -4,7 +4,7 @@ const fontes = 'https://fonts.googleapis.com/css2?family=Gabarito:wght@400..700&
 
 export default defineConfig({
   lang: 'pt-BR',
-  title: 'Changelog da Equipe',
+  title: 'Changelog Devsky',
   titleTemplate: false,
   description: 'Registro das alterações feitas nos chatbots do ChatX: prompts, blocos, condições, integrações e código.',
   cleanUrls: true,
