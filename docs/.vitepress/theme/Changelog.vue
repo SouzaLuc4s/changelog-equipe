@@ -99,7 +99,6 @@ const editando = ref(null)
 const salvando = ref(false)
 const erroForm = ref('')
 const refForm = ref(null)
-let formInicial = ''
 
 const rotuloCampo = (e) => CATEGORIAS[e.tipo]?.campos[e.campo]?.rotulo || e.campo || '—'
 const modelos = Object.values(CATEGORIAS).flatMap((c) => Object.values(c.campos).map((f) => f.modelo.trim()))
@@ -231,7 +230,6 @@ async function prepararRegistro() {
       vendo.value = e
       form.value = { data: e.data, tipo: e.tipo, campo: e.campo, operacao: e.operacao, ambiente: e.ambiente || '', chatbot: e.chatbot, titulo: e.titulo, detalhes: e.detalhes }
     }
-    formInicial = JSON.stringify(form.value)
     return
   }
   if (id) {
@@ -247,19 +245,19 @@ async function prepararRegistro() {
     if (CATEGORIAS[q.get('tipo')]) escolherTipo(q.get('tipo'))
     if (form.value.tipo && CATEGORIAS[form.value.tipo].campos[q.get('campo')]) escolherCampo(q.get('campo'))
   }
-  formInicial = JSON.stringify(form.value)
   nextTick(() => refForm.value?.querySelector('input[name="tipo"]:checked, input[name="tipo"]')?.focus())
 }
 
-// Sair de uma página para outra. Só o formulário de registrar ou editar pergunta antes,
-// e só se algo foi escrito; nas outras páginas (lista, detalhe, lixeira, Claude) sai direto.
+// Sair de uma página para outra. Na página /registrar (registrar ou editar), sair para
+// qualquer outra página sempre pergunta antes; as outras páginas (lista, detalhe, lixeira,
+// Claude) saem direto. Salvar o formulário não pergunta (vai direto para a lista).
+const formAberto = computed(() => registro.value && !detalhe.value)
+function confirmaSaidaDoForm() {
+  if (!formAberto.value) return true
+  return confirm(editando.value ? 'Sair sem salvar? As mudanças na alteração serão descartadas.' : 'Sair sem registrar? O que você escreveu será descartado.')
+}
 function sairDoRegistro(destino = '/') {
-  const formAberto = registro.value && !detalhe.value
-  if (formAberto && JSON.stringify(form.value) !== formInicial) {
-    const msg = editando.value ? 'Sair sem salvar? As mudanças na alteração serão descartadas.' : 'Sair sem registrar? O que você escreveu será descartado.'
-    if (!confirm(msg)) return
-  }
-  formInicial = JSON.stringify(form.value)
+  if (!confirmaSaidaDoForm()) return
   router.go(destino)
 }
 onBeforeUnmount(() => {
@@ -332,7 +330,6 @@ async function enviar() {
       entradas.value = [entrada, ...entradas.value]
     }
     sessionStorage.setItem(CHAVE_AVISO, editando.value ? 'Alteração salva.' : 'Alteração registrada.')
-    formInicial = JSON.stringify(form.value)
     router.go('/')
   } catch (e) {
     erroForm.value = e.message
@@ -374,7 +371,6 @@ async function desfazer() {
 // ---- página Lixeira: só as alterações que a própria pessoa excluiu ----
 const lixo = ref([])
 async function prepararLixeira() {
-  formInicial = JSON.stringify(form.value) // sem formulário aqui: sair não pergunta nada
   carregando.value = true
   falha.value = ''
   try {
@@ -495,7 +491,6 @@ const cmdUnix = computed(() =>
 const cmdAtualizar = computed(() => `curl.exe -fsS -o "$HOME\\.claude\\skills\\changelog-devsky\\SKILL.md" ${urlSkill.value}`)
 
 async function prepararConexao() {
-  formInicial = JSON.stringify(form.value)
   carregarResumo() // contagens do menu lateral e nome no rodapé
   try {
     tokens.value = (await api('GET', '/api/tokens')).tokens
@@ -541,6 +536,7 @@ async function copiar(texto, qual) {
 
 // Sair encerra a sessão no servidor (POST), não só no navegador.
 function sair() {
+  if (!confirmaSaidaDoForm()) return
   const f = document.createElement('form')
   f.method = 'post'
   f.action = '/api/logout'
