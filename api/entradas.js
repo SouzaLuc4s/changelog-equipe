@@ -5,10 +5,13 @@
 //   GET ?id=         → { eu, entrada } — uma alteração (detalhe e edição)
 //   POST   {campos}  → cria uma alteração em nome do usuário logado
 //   PUT    ?id=      → edita
-//   DELETE ?id=      → exclui
+//   GET ?lixeira=1   → { eu, entradas } — a lixeira de quem pediu (excluídas há menos de 30 dias)
+//   DELETE ?id=      → move para a lixeira
+//   DELETE ?id=&definitivo=1 → apaga de vez (só o que já está na lixeira)
+//   PATCH  ?id= {restaurar: true} → tira da lixeira
 import MarkdownIt from 'markdown-it'
 import { json, erro, corpo, comSessao } from '../lib/http.js'
-import { listarPagina, contarEntradas, facetasEntradas, buscarEntrada, criarEntrada, atualizarEntrada, excluirEntrada, normalizarNomes } from '../lib/db.js'
+import { listarPagina, contarEntradas, facetasEntradas, buscarEntrada, criarEntrada, atualizarEntrada, moverParaLixeira, restaurarEntrada, excluirDeVez, listarLixeira, normalizarNomes } from '../lib/db.js'
 import { validarEntrada as validar } from '../lib/validar.js'
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
@@ -17,7 +20,7 @@ const comHtml = (e) => ({ ...e, html: md.render(e.detalhes || '') })
 const idDe = (request) => new URL(request.url).searchParams.get('id') || ''
 const ID_RE = /^[0-9a-f-]{36}$/
 
-const DATA_RE = /^d{4}-d{2}-d{2}$/
+const DATA_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export function GET(request) {
   return comSessao(request, async (eu) => {
@@ -28,6 +31,7 @@ export function GET(request) {
       const e = ID_RE.test(id) ? await buscarEntrada(id) : null
       return json({ eu: euApi, entrada: e && comHtml(e) })
     }
+    if (q.get('lixeira')) return json({ eu: euApi, entradas: (await listarLixeira(eu.u)).map(comHtml) })
     const texto = (k) => (q.get(k) || '').trim().slice(0, 200)
     const data = (k) => (DATA_RE.test(q.get(k) || '') ? q.get(k) : '')
     const filtros = { ambiente: texto('ambiente'), operacao: texto('operacao'), chatbot: texto('chatbot'), membro: texto('membro'), de: data('de'), ate: data('ate'), busca: texto('busca') }
@@ -62,13 +66,24 @@ export function PUT(request) {
   })
 }
 
+const respostaLixeira = (r, acao) =>
+  r === 'ok' ? json({ ok: true }) : r === 'outro' ? erro(`Só quem registrou a alteração pode ${acao}.`, 403) : erro('Alteração não encontrada.', 404)
+
 export function DELETE(request) {
   return comSessao(request, async (eu) => {
     const id = idDe(request)
     if (!ID_RE.test(id)) return erro('Alteração não encontrada.', 404)
-    const r = await excluirEntrada(id, eu.u)
-    if (r === 'ok') return json({ ok: true })
-    if (r === 'outro') return erro('Só quem registrou a alteração pode excluí-la.', 403)
-    return erro('Alteração não encontrada.', 404)
+    if (new URL(request.url).searchParams.get('definitivo')) return respostaLixeira(await excluirDeVez(id, eu.u), 'excluí-la')
+    return respostaLixeira(await moverParaLixeira(id, eu.u), 'excluí-la')
+  })
+}
+
+export function PATCH(request) {
+  return comSessao(request, async (eu) => {
+    const id = idDe(request)
+    if (!ID_RE.test(id)) return erro('Alteração não encontrada.', 404)
+    const c = await corpo(request)
+    if (c.restaurar !== true) return erro('Nada para fazer.')
+    return respostaLixeira(await restaurarEntrada(id, eu.u), 'restaurá-la')
   })
 }

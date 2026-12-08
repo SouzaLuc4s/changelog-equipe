@@ -1,0 +1,26 @@
+# Roda os testes da API e o build do site a cada push e pull request.
+# Os testes não usam rede nem banco (o Supabase é trocado por tests/supabase-falso.mjs).
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Testes da API
+        run: npm test
+      - name: Build do site
+        run: npm run build

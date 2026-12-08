@@ -132,6 +132,11 @@ alter table public.entradas add constraint entradas_origem_check check (origem i
 create index if not exists entradas_operacao_idx on public.entradas (operacao);
 create index if not exists entradas_membro_idx on public.entradas (membro);
 
+-- Lixeira (dez/2026): excluir marca a hora; a alteração some da lista, do menu, dos filtros e
+-- do Claude, e o autor pode restaurar por 30 dias (depois disso ela é apagada de vez).
+alter table public.entradas add column if not exists excluido_em timestamptz;
+create index if not exists entradas_lixeira_idx on public.entradas (membro, excluido_em) where excluido_em is not null;
+
 -- Versões antigas (antes dos filtros de ambiente e chatbot), trocadas pelas de baixo.
 drop function if exists public.listar_entradas(text, text, date, date, text, text, text, int, int);
 drop function if exists public.contar_entradas(text, text, date, date, text);
@@ -147,7 +152,7 @@ as $$
   select regexp_replace(btrim(translate(lower(coalesce(p, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')), '\s+', ' ', 'g');
 $$;
 
--- Filtros da lista, iguais nas três funções abaixo. Operação, ambiente e chatbot comparam
+-- Filtros da lista, iguais nas três funções abaixo; o que está na lixeira nunca passa. Operação, ambiente e chatbot comparam
 -- pela chave do nome. A busca procura o texto (sem diferenciar maiúsculas) em título,
 -- chatbot, operação, ambiente e detalhes.
 create or replace function public.entrada_passa(e public.entradas, p_operacao text, p_membro text, p_de date, p_ate date, p_busca text, p_ambiente text, p_chatbot text)
@@ -155,7 +160,8 @@ returns boolean
 language sql immutable
 set search_path = public
 as $$
-  select (p_operacao is null or public.chave_nome(e.operacao) = public.chave_nome(p_operacao))
+  select e.excluido_em is null
+     and (p_operacao is null or public.chave_nome(e.operacao) = public.chave_nome(p_operacao))
      and (p_ambiente is null or public.chave_nome(e.ambiente) = public.chave_nome(p_ambiente))
      and (p_chatbot is null or public.chave_nome(e.chatbot) = public.chave_nome(p_chatbot))
      and (p_membro is null or e.membro = p_membro)
@@ -209,10 +215,10 @@ language sql stable
 set search_path = public
 as $$
   select jsonb_build_object(
-    'operacoes', coalesce((select jsonb_agg(v order by v) from (select distinct operacao v from public.entradas where operacao <> '') a), '[]'::jsonb),
-    'ambientes', coalesce((select jsonb_agg(v order by v) from (select distinct ambiente v from public.entradas where ambiente <> '') a), '[]'::jsonb),
-    'chatbots',  coalesce((select jsonb_agg(v order by v) from (select distinct chatbot v from public.entradas where chatbot <> '') a), '[]'::jsonb),
-    'membros',   coalesce((select jsonb_agg(jsonb_build_array(u.usuario, u.nome) order by u.nome) from public.usuarios u where exists (select 1 from public.entradas e where e.membro = u.usuario)), '[]'::jsonb)
+    'operacoes', coalesce((select jsonb_agg(v order by v) from (select distinct operacao v from public.entradas where operacao <> '' and excluido_em is null) a), '[]'::jsonb),
+    'ambientes', coalesce((select jsonb_agg(v order by v) from (select distinct ambiente v from public.entradas where ambiente <> '' and excluido_em is null) a), '[]'::jsonb),
+    'chatbots',  coalesce((select jsonb_agg(v order by v) from (select distinct chatbot v from public.entradas where chatbot <> '' and excluido_em is null) a), '[]'::jsonb),
+    'membros',   coalesce((select jsonb_agg(jsonb_build_array(u.usuario, u.nome) order by u.nome) from public.usuarios u where exists (select 1 from public.entradas e where e.membro = u.usuario and e.excluido_em is null)), '[]'::jsonb)
   );
 $$;
 
@@ -224,7 +230,7 @@ returns jsonb
 language sql stable
 set search_path = public
 as $$
-  with outras as (select * from public.entradas where p_excluir is null or id <> p_excluir),
+  with outras as (select * from public.entradas where excluido_em is null and (p_excluir is null or id <> p_excluir)),
   usados as (
     select 'operacao' c, operacao v from outras union all
     select 'ambiente', ambiente from outras union all

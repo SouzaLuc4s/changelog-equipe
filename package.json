@@ -6,7 +6,8 @@
     "dev": "vitepress dev docs",
     "build": "vitepress build docs",
     "preview": "vitepress preview docs",
-    "tabelas": "node scripts/criar-tabelas.mjs"
+    "tabelas": "node scripts/criar-tabelas.mjs",
+    "test": "node tests/api.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

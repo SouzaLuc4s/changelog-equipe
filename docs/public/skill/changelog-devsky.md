@@ -25,7 +25,9 @@ API: `https://changelog-equipe.vercel.app/api/claude`
    autenticação viram `(credencial omitida)`.
 5. Registre só o que de fato foi feito e conferido. O que não foi testado fica escrito como não
    testado.
-6. Esta API não exclui. Para excluir, o usuário usa o site.
+6. Esta API não exclui. Para excluir, o usuário usa o site: a alteração vai para a Lixeira, de
+   onde ele pode restaurá-la por 30 dias. O que está na lixeira não aparece no catálogo nem no
+   histórico, e não pode ser editado.
 
 ## A linha do token
 

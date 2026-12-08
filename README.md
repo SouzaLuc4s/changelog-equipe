@@ -43,6 +43,21 @@ Para apagar um usuário ou trocar a senha de alguém, use o Table Editor do Supa
 | `CODIGO_CONVITE` | Código exigido no cadastro |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `POSTGRES_*`… | Criadas pela integração do Supabase |
 
+Excluir manda a alteração para a **Lixeira** (link no menu lateral): ela some da lista, dos
+filtros e do Claude, e quem a registrou pode restaurá-la ou apagá-la de vez por 30 dias. Depois
+disso ela é apagada sozinha. Cada pessoa vê só a própria lixeira.
+
+## Testes
+
+```powershell
+npm test
+```
+
+Os testes de `tests/api.test.mjs` chamam as rotas da API direto, sem rede e sem banco: o pacote do
+Supabase é trocado por `tests/supabase-falso.mjs`, que imita as funções de
+`scripts/criar-tabelas.sql`. Ao mudar uma função do banco, mude também a imitação. O GitHub
+Actions (`.github/workflows/testes.yml`) roda os testes e o build a cada push e pull request.
+
 ## Publicar
 
 Cada push na `main` publica sozinho. Os commits precisam usar o e-mail noreply do GitHub

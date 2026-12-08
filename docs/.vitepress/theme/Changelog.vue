@@ -10,6 +10,9 @@ import { gerarPdfAlteracao } from './pdf.js'
 const props = defineProps({ tela: { type: String, default: 'lista' } })
 const registro = computed(() => props.tela === 'registro' || props.tela === 'detalhe') // páginas com o formulário
 const conexao = computed(() => props.tela === 'claude')
+const lixeira = computed(() => props.tela === 'lixeira')
+// Páginas sem a lista (formulário, Claude, lixeira): o menu e o topo levam de volta para ela.
+const foraDaLista = computed(() => registro.value || conexao.value || lixeira.value)
 const detalhe = computed(() => props.tela === 'detalhe')
 const vendo = ref(null) // alteração aberta no detalhe
 const router = useRouter()
@@ -50,7 +53,7 @@ const sel = ref({ tipo: '', campo: '' })
 const abertas = ref(new Set())
 
 function escolherMenu(tipo = '', campo = '') {
-  if (registro.value || conexao.value) {
+  if (foraDaLista.value) {
     const q = new URLSearchParams()
     if (tipo) q.set('tipo', tipo)
     if (campo) q.set('campo', campo)
@@ -65,7 +68,7 @@ function escolherMenu(tipo = '', campo = '') {
 }
 // O nome no topo volta à página inicial: todas as alterações, sem filtro.
 function irInicio() {
-  if (registro.value || conexao.value) return sairDoRegistro('/')
+  if (foraDaLista.value) return sairDoRegistro('/')
   escolherMenu()
   limpar()
   window.scrollTo({ top: 0, behavior: 'auto' })
@@ -194,6 +197,7 @@ onMounted(() => {
   site.value = location.origin
   if (registro.value) prepararRegistro()
   else if (conexao.value) prepararConexao()
+  else if (lixeira.value) prepararLixeira()
   else prepararLista()
 })
 
@@ -329,12 +333,69 @@ async function enviar() {
   }
 }
 
+// Excluir manda para a lixeira: dá para desfazer na hora ou restaurar na página Lixeira.
+const desfazivel = ref(null) // última alteração mandada para a lixeira nesta tela
 async function remover(e) {
-  if (!confirm(`Excluir a alteração "${e.titulo}"? Não dá para desfazer.`)) return
+  if (!confirm(`Mover a alteração "${e.titulo}" para a lixeira? Você pode restaurá-la na Lixeira por 30 dias.`)) return
   try {
     await api('DELETE', `/api/entradas?id=${encodeURIComponent(e.id)}`)
     entradas.value = entradas.value.filter((x) => x.id !== e.id)
     contagemBanco.value = contagemBanco.value.map((c) => (c.tipo === e.tipo && c.campo === e.campo ? { ...c, n: c.n - 1 } : c))
+    clearTimeout(tempoAviso)
+    desfazivel.value = e
+    aviso.value = 'Alteração movida para a lixeira.'
+    tempoAviso = setTimeout(() => { aviso.value = ''; desfazivel.value = null }, 10000)
+  } catch (err) {
+    alert(err.message)
+  }
+}
+async function desfazer() {
+  const e = desfazivel.value
+  if (!e) return
+  clearTimeout(tempoAviso)
+  aviso.value = ''
+  desfazivel.value = null
+  try {
+    await api('PATCH', `/api/entradas?id=${encodeURIComponent(e.id)}`, { restaurar: true })
+    await carregar()
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+// ---- página Lixeira: só as alterações que a própria pessoa excluiu ----
+const lixo = ref([])
+async function prepararLixeira() {
+  formInicial = JSON.stringify(form.value) // sem formulário aqui: sair não pergunta nada
+  carregando.value = true
+  falha.value = ''
+  try {
+    const [, d] = await Promise.all([carregarResumo(), api('GET', '/api/entradas?lixeira=1')])
+    lixo.value = d.entradas
+  } catch (err) {
+    falha.value = err.message
+  } finally {
+    carregando.value = false
+  }
+}
+const diasRestantes = (e) => Math.max(0, 30 - Math.floor((Date.now() - new Date(e.excluidoEm)) / 864e5))
+async function restaurar(e) {
+  try {
+    await api('PATCH', `/api/entradas?id=${encodeURIComponent(e.id)}`, { restaurar: true })
+    lixo.value = lixo.value.filter((x) => x.id !== e.id)
+    contagemBanco.value = [...contagemBanco.value.filter((c) => !(c.tipo === e.tipo && c.campo === e.campo)), { tipo: e.tipo, campo: e.campo, n: (contagemBanco.value.find((c) => c.tipo === e.tipo && c.campo === e.campo)?.n || 0) + 1 }]
+    clearTimeout(tempoAviso)
+    aviso.value = `"${e.titulo}" voltou para a lista de alterações.`
+    tempoAviso = setTimeout(() => { aviso.value = '' }, 6000)
+  } catch (err) {
+    alert(err.message)
+  }
+}
+async function excluirDeVez(e) {
+  if (!confirm(`Excluir de vez a alteração "${e.titulo}"? Ela será apagada e não dá para desfazer.`)) return
+  try {
+    await api('DELETE', `/api/entradas?id=${encodeURIComponent(e.id)}&definitivo=1`)
+    lixo.value = lixo.value.filter((x) => x.id !== e.id)
   } catch (err) {
     alert(err.message)
   }
@@ -365,10 +426,10 @@ const visiveis = computed(() => entradas.value)
 
 // Filtros: o banco filtra; a busca espera a pessoa parar de digitar.
 let tempoBusca
-watch([fAmbiente, operacao, fChatbot, membro, de, ate], () => { if (!registro.value && !conexao.value) carregar() })
+watch([fAmbiente, operacao, fChatbot, membro, de, ate], () => { if (!foraDaLista.value) carregar() })
 watch(busca, () => {
   clearTimeout(tempoBusca)
-  tempoBusca = setTimeout(() => { if (!registro.value && !conexao.value) carregar() }, 350)
+  tempoBusca = setTimeout(() => { if (!foraDaLista.value) carregar() }, 350)
 })
 
 const porData = computed(() => {
@@ -506,7 +567,7 @@ function sair() {
     <div v-if="movel && menuAberto" class="veu" aria-hidden="true" @click="menuAberto = false" />
     <aside id="menu-lateral" class="lateral" :inert="!menuAberto" aria-label="Categorias">
       <nav class="lateral__lista">
-        <button class="item item--todas" :class="{ ativo: !sel.tipo }" :aria-current="!sel.tipo ? 'page' : undefined" type="button" @click="escolherMenu()">
+        <button class="item item--todas" :class="{ ativo: !sel.tipo && !conexao && !lixeira }" :aria-current="!sel.tipo && !conexao && !lixeira ? 'page' : undefined" type="button" @click="escolherMenu()">
           Todas as alterações <span class="num">{{ contagem.total || 0 }}</span>
         </button>
 
@@ -541,6 +602,10 @@ function sair() {
         </div>
       </nav>
 
+      <a class="lateral__claude" href="/lixeira" :aria-current="lixeira ? 'page' : undefined" @click.prevent="lixeira ? fecharMenuMovel() : sairDoRegistro('/lixeira')">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v3.5M9 7v3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        Lixeira
+      </a>
       <a class="lateral__claude" href="/claude" :aria-current="conexao ? 'page' : undefined" @click.prevent="conexao ? fecharMenuMovel() : sairDoRegistro('/claude')">
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.5 2.5 0 013.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 01-3.5-3.5L5.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
         Conectar ao Claude
@@ -574,6 +639,12 @@ function sair() {
           <h1>{{ editando ? 'Editar alteração' : 'Registrar alteração' }}</h1>
           <p class="cabeca__conta">Ao salvar ou cancelar, você volta para a lista de alterações.</p>
         </header>
+        <header v-else-if="lixeira" class="cabeca">
+          <a class="voltar link" href="/" @click.prevent="irInicio">← Voltar para as alterações</a>
+          <p class="rotulo">Consulta — suas alterações excluídas</p>
+          <h1>Lixeira</h1>
+          <p class="cabeca__texto">As alterações que você exclui ficam aqui por 30 dias, fora da lista, dos filtros e do Claude. Restaure para devolvê-las à lista ou exclua de vez. Cada pessoa vê só a própria lixeira.</p>
+        </header>
         <header v-else class="cabeca">
           <p class="rotulo">{{ caminho.acima }}</p>
           <h1>{{ caminho.titulo }}</h1>
@@ -582,7 +653,10 @@ function sair() {
           </p>
         </header>
 
-        <p v-if="aviso" class="aviso-ok" role="status">{{ aviso }}</p>
+        <p v-if="aviso" class="aviso-ok" role="status">
+          {{ aviso }}
+          <button v-if="desfazivel" type="button" class="link aviso-ok__acao" @click="desfazer">Desfazer</button>
+        </p>
 
         <p v-if="registro && carregando" class="aviso">Carregando…</p>
         <div v-else-if="detalhe && !vendo" class="aviso">
@@ -677,6 +751,36 @@ function sair() {
               <summary>Atualizar só a skill, sem trocar o token (Windows)</summary>
               <div class="cmd"><pre><code>{{ cmdAtualizar }}</code></pre><button type="button" class="btn btn--secondary" @click="copiar(cmdAtualizar, 'skill')">{{ copiado === 'skill' ? 'Copiado' : 'Copiar' }}</button></div>
             </details>
+          </section>
+        </template>
+
+        <template v-else-if="lixeira">
+          <p v-if="carregando" class="aviso">Carregando a lixeira…</p>
+          <div v-else-if="falha" class="aviso">
+            <p>Não deu para carregar a lixeira: {{ falha }}</p>
+            <button class="btn btn--secondary" type="button" @click="prepararLixeira">Tentar de novo</button>
+          </div>
+          <p v-else-if="!lixo.length" class="aviso">A sua lixeira está vazia.</p>
+          <section v-else class="dia" aria-label="Alterações na lixeira">
+            <article v-for="e in lixo" :key="e.id" class="cartao lixo" :style="{ '--cor': CATEGORIAS[e.tipo]?.cor }">
+              <div class="cartao__cab">
+                <span class="cartao__tipo"><i class="ponto" /> {{ CATEGORIAS[e.tipo]?.rotulo || e.tipo }} <span class="sep">›</span> {{ rotuloCampo(e) }}</span>
+                <h3 class="cartao__titulo">{{ e.titulo }}</h3>
+                <span class="cartao__meta">
+                  <span>{{ dataBR(e.data) }}</span>
+                  <span v-if="e.ambiente">{{ e.ambiente }}</span>
+                  <span>{{ e.operacao }}</span>
+                  <span v-if="e.chatbot">{{ e.chatbot }}</span>
+                </span>
+              </div>
+              <footer class="cartao__pe">
+                <span>Excluída em {{ quando(e.excluidoEm) }} · apagada de vez em {{ diasRestantes(e) }} {{ diasRestantes(e) === 1 ? 'dia' : 'dias' }}</span>
+                <span class="cartao__botoes">
+                  <button type="button" class="btn btn--secondary" @click="restaurar(e)">Restaurar</button>
+                  <button type="button" class="btn btn--secondary btn--perigo" @click="excluirDeVez(e)">Excluir de vez</button>
+                </span>
+              </footer>
+            </article>
           </section>
         </template>
 
@@ -1000,6 +1104,9 @@ function sair() {
 /* selo de quem registrou pelo Claude */
 .cartao__meta .via-claude { font: 500 11px/1.6 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--p-link); }
 .mais { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); margin: var(--s-6) 0 var(--s-4); }
+.aviso-ok__acao { margin-left: var(--s-3); font: inherit; font-weight: 500; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; color: inherit; }
+.lixo .cartao__cab { cursor: default; }
+.lixo .cartao__pe { padding: 0 var(--s-5) var(--s-4); margin-top: 0; }
 .mais__conta { font: 400 12px/1.4 var(--font-mono); color: var(--p-muted); }
 
 /* ---------- conexão com o Claude ---------- */
