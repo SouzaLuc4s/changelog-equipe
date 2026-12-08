@@ -56,12 +56,10 @@ input, select, textarea { font: inherit; color: inherit; }
 .btn--primary { background: var(--p-action); color: var(--p-action-ink); }
 .btn--secondary { border: 1px solid var(--line-strong); color: var(--p-ink); }
 @media (hover: hover) and (pointer: fine) {
-  .btn:hover { transform: translateY(-1px); transition-duration: var(--m-in); }
   .btn--primary:hover { background: color-mix(in srgb, var(--p-action) 88%, #000); }
   .btn--secondary:hover { background: var(--tint); border-color: color-mix(in srgb, var(--p-ink) 42%, transparent); }
 }
-.btn:active { transform: translateY(1px) scale(.985); transition-duration: var(--m-press); }
-.btn:disabled { opacity: .6; cursor: wait; transform: none; }
+.btn:disabled { opacity: .6; cursor: wait; }
 
 /* ---- link de texto ---- */
 .link {
@@ -88,9 +86,9 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .campo input::placeholder, .campo textarea::placeholder { color: color-mix(in srgb, var(--p-muted) 80%, transparent); }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
-}
+/* Telas depois do login: nenhum movimento. Nada desliza, sobe, gira ou anima;
+   só cores e bordas mudam, e na hora. (A tela de login tem o próprio CSS.) */
+*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 
 /* ---- texto em Markdown dos detalhes ---- */
 .md { font-size: var(--t-body); line-height: 1.65; }

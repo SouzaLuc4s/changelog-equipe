@@ -60,7 +60,7 @@ function irInicio() {
   if (registro.value) return sairDoRegistro('/')
   escolherMenu()
   limpar()
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  window.scrollTo({ top: 0, behavior: 'auto' })
 }
 function alternarCategoria(tipo) {
   const s = new Set(abertas.value)
@@ -327,6 +327,8 @@ function sair() {
 <template>
   <div class="app" :class="{ 'app--menu': menuAberto, 'app--movel': movel, 'app--pronto': pronto, 'app--registro': registro }">
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+    <!-- fundo de circuitos, parado (sem animação) -->
+    <div class="fundo" aria-hidden="true"><img src="/fundo-app.svg" alt="" /></div>
 
     <!-- ===== barra do topo ===== -->
     <header class="topo">
@@ -394,11 +396,12 @@ function sair() {
       <div class="miolo">
         <header v-if="registro" class="cabeca">
           <a class="voltar link" href="/" @click.prevent="fechar">← Voltar para as alterações</a>
+          <p class="rotulo">Registro — {{ editando ? 'editar alteração' : 'nova alteração' }}</p>
           <h1>{{ editando ? 'Editar alteração' : 'Registrar alteração' }}</h1>
           <p class="cabeca__conta">Ao salvar ou cancelar, você volta para a lista de alterações.</p>
         </header>
         <header v-else class="cabeca">
-          <p class="cabeca__acima">{{ caminho.acima }}</p>
+          <p class="rotulo">{{ caminho.acima }}</p>
           <h1>{{ caminho.titulo }}</h1>
           <p class="cabeca__conta" v-if="!carregando && !falha">
             {{ visiveis.length }} {{ visiveis.length === 1 ? 'alteração registrada' : 'alterações registradas' }}
@@ -409,6 +412,7 @@ function sair() {
 
         <p v-if="registro && carregando" class="aviso">Carregando…</p>
         <form v-else-if="registro" ref="refForm" class="painel form" @submit.prevent="enviar">
+          <div class="term-barra" aria-hidden="true"><i /><i /><i />zsh — {{ editando ? 'editar' : 'registrar' }}@changelog</div>
 
           <fieldset class="escolha">
             <legend>Bloco ou parte do fluxo</legend>
@@ -449,6 +453,7 @@ function sair() {
 
         <template v-if="!registro">
         <header class="historico">
+          <p class="rotulo">Consulta — histórico</p>
           <h2 class="historico__titulo">Alterações anteriores</h2>
           <p class="historico__texto">Consulte o que a equipe já mudou antes de mexer num chatbot. Os filtros só escolhem o que aparece na lista; para registrar uma mudança, use <strong>Registrar alteração</strong>.</p>
         </header>
@@ -521,13 +526,44 @@ function sair() {
 
 <style scoped>
 /* ---------- estrutura ---------- */
+/* Fundo de circuitos parado, com véu para o texto continuar legível. Sem movimento. */
+.fundo { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.fundo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 80% 50%; opacity: .75; }
+.fundo::before {
+  content: ""; position: absolute; z-index: 1; left: -50%; right: -50%; bottom: -10%; height: 45%;
+  background:
+    linear-gradient(color-mix(in srgb, var(--p-accent) 26%, transparent) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(90deg, color-mix(in srgb, var(--p-accent) 26%, transparent) 1px, transparent 1px) 0 0 / 64px 64px;
+  transform: perspective(520px) rotateX(62deg); transform-origin: 50% 100%;
+  mask-image: linear-gradient(to top, #000 10%, transparent 85%); -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%);
+  opacity: .55;
+}
+.fundo::after {
+  content: ""; position: absolute; z-index: 2; inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--p-bg) 88%, transparent) 0%, color-mix(in srgb, var(--p-bg) 74%, transparent) 55%, color-mix(in srgb, var(--p-bg) 35%, transparent) 100%);
+}
+/* rótulo em letra de máquina, com traço antes (igual ao login) */
+.rotulo {
+  display: flex; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-4);
+  font: 500 12px/1.3 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--p-link);
+}
+.rotulo::before { content: ""; width: 32px; height: 1px; background: currentColor; flex: none; }
+/* barra de janela de terminal */
+.term-barra {
+  display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+  font: 400 12px/1 var(--font-mono); color: var(--p-muted);
+}
+.term-barra i { width: 10px; height: 10px; border-radius: 50%; background: #ff6b6b; }
+.term-barra i:nth-child(2) { background: #f5c451; }
+.term-barra i:nth-child(3) { background: #4ade80; margin-right: 8px; }
+
 .pular { position: fixed; left: var(--s-4); top: var(--s-2); z-index: 40; transform: translateY(-200%); background: var(--p-action); color: var(--p-action-ink); padding: var(--s-2) var(--s-4); border-radius: var(--r-sm); font-weight: 500; text-decoration: none; }
 .pular:focus { transform: none; }
 
 .topo {
   position: fixed; inset: 0 0 auto 0; height: var(--nav); z-index: 30;
   display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-5) 0 var(--s-3);
-  background: var(--p-bg); border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--p-bg) 78%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
 }
 .marca { display: inline-flex; align-items: center; gap: var(--s-3); font: 500 18px/1 var(--font-display); letter-spacing: -0.01em; white-space: nowrap; }
 .marca img { border-radius: var(--r-sm); }
@@ -543,18 +579,15 @@ function sair() {
 }
 .hamb span { display: block; width: 20px; height: 2px; border-radius: 2px; background: var(--p-ink); }
 @media (hover: hover) and (pointer: fine) { .hamb:hover { background: var(--tint); transition-duration: var(--m-in); } }
-.hamb:active { transform: scale(.94); transition-duration: var(--m-press); }
 
 /* menu lateral: desliza por transform; o conteúdo ganha a largura quando ele fecha */
 .lateral {
   position: fixed; top: var(--nav); bottom: 0; left: 0; width: var(--lateral); z-index: 20;
   display: flex; flex-direction: column;
-  background: var(--p-bg); border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--p-bg) 90%, transparent); backdrop-filter: blur(8px); border-right: 1px solid var(--line);
   transform: translateX(-100%); visibility: hidden;
-  transition: transform var(--m-close) var(--ease), visibility 0s linear var(--m-close);
-  --m-close: 120ms;
 }
-.app--menu .lateral { transform: none; visibility: visible; transition: transform var(--m-panel) var(--ease), visibility 0s; }
+.app--menu .lateral { transform: none; visibility: visible; }
 .app:not(.app--pronto) .lateral, .app:not(.app--pronto) .principal { transition: none; }
 @media (max-width: 960px) {
   /* antes de o script rodar, a tela estreita já mostra o menu fechado */
@@ -565,7 +598,7 @@ function sair() {
 .lateral__pe { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line); }
 .lateral__eu { font-size: var(--t-small); color: var(--p-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.principal { padding-top: var(--nav); min-height: 100vh; outline: none; }
+.principal { position: relative; z-index: 1; padding-top: var(--nav); min-height: 100vh; outline: none; }
 .app--menu:not(.app--movel) .principal { padding-left: var(--lateral); }
 .miolo { max-width: 1040px; margin: 0 auto; padding: var(--s-7) var(--s-7) var(--s-8); }
 
@@ -612,16 +645,21 @@ function sair() {
 
 /* ---------- cabeçalho do conteúdo ---------- */
 .cabeca { margin-bottom: var(--s-6); }
-.cabeca__acima { margin: 0 0 var(--s-2); font-size: var(--t-label); font-weight: 500; color: var(--p-muted); }
-.cabeca h1 { font-size: var(--t-h1); line-height: 1.1; }
-.cabeca__conta { margin: var(--s-2) 0 0; font-size: var(--t-small); color: var(--p-muted); }
+.cabeca h1 { font-size: clamp(40px, 3.6vw + 12px, 72px); line-height: .98; letter-spacing: -0.04em; }
+.cabeca__conta { margin: var(--s-4) 0 0; font: 400 13px/1.5 var(--font-mono); color: var(--p-muted); }
 
 /* ---------- painel do formulário ---------- */
-.painel { background: var(--p-surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
-.form { padding: var(--s-6); margin-bottom: var(--s-7); display: flex; flex-direction: column; gap: var(--s-5); scroll-margin-top: calc(var(--nav) + var(--s-4)); }
+.painel {
+  background: color-mix(in srgb, #0c1019 92%, transparent); border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+  box-shadow: 0 30px 80px -30px #000, 0 0 0 1px color-mix(in srgb, var(--p-accent) 14%, transparent);
+}
+.form { --pad: var(--s-6); padding: var(--pad); margin-bottom: var(--s-7); display: flex; flex-direction: column; gap: var(--s-5); scroll-margin-top: calc(var(--nav) + var(--s-4)); }
+.form .term-barra { margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; }
 .form h2 { font-size: 24px; line-height: 1.2; }
 .escolha { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.escolha legend { font-size: var(--t-small); font-weight: 500; margin-bottom: var(--s-3); padding: 0; }
+.escolha legend { font: 500 14px/1.5 var(--font-mono); margin-bottom: var(--s-3); padding: 0; }
+.escolha legend::before, .form .campo > span::before { content: "$ "; color: var(--p-link); }
+.form .campo > span { font-family: var(--font-mono); }
 .opcao {
   position: relative; min-height: 44px; display: inline-flex; align-items: center; gap: var(--s-2);
   padding: 0 var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--r-btn);
@@ -636,7 +674,7 @@ function sair() {
 .form__acoes { display: flex; justify-content: flex-end; gap: var(--s-3); }
 .erro { margin: 0; color: var(--p-danger); font-size: var(--t-small); }
 @media (max-width: 640px) {
-  .form { padding: var(--s-5) var(--s-4); }
+  .form { --pad: var(--s-4); }
   .grade3 { grid-template-columns: 1fr; }
   .form__acoes { flex-direction: column-reverse; }
   .form__acoes .btn { width: 100%; }
@@ -645,11 +683,12 @@ function sair() {
 /* ---------- registro ---------- */
 .voltar { display: inline-block; margin-bottom: var(--s-4); font-size: var(--t-small); }
 .aviso-ok { margin: 0 0 var(--s-6); padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); font-size: var(--t-small);
-  border: 1px solid color-mix(in srgb, #34d399 45%, transparent); background: color-mix(in srgb, #34d399 10%, transparent); color: #6ee7b7; }
+  border: 1px solid color-mix(in srgb, #34d399 45%, transparent); background: color-mix(in srgb, #34d399 10%, transparent); color: #6ee7b7; font-family: var(--font-mono); }
+.aviso-ok::before { content: "ok · "; opacity: .8; }
 
 /* ---------- alterações anteriores (consulta) ---------- */
 .historico { padding-top: var(--s-6); border-top: 1px solid var(--line); margin-bottom: var(--s-5); }
-.historico__titulo { font-size: 24px; line-height: 1.2; }
+.historico__titulo { font-size: clamp(28px, 1.6vw + 16px, 40px); line-height: 1.05; letter-spacing: -0.035em; }
 .historico__texto { margin: var(--s-2) 0 0; max-width: 62ch; font-size: var(--t-small); color: var(--p-muted); }
 .historico__texto strong { color: var(--p-ink); font-weight: 500; }
 
@@ -665,18 +704,18 @@ function sair() {
 
 /* ---------- lista ---------- */
 .dia { margin-bottom: var(--s-6); }
-.dia__data { font: 500 var(--t-small)/1.3 var(--font-text); letter-spacing: 0; color: var(--p-muted); margin: 0 0 var(--s-3); }
+.dia__data { display: flex; align-items: center; gap: var(--s-3); font: 500 12px/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--p-muted); margin: 0 0 var(--s-3); }
+.dia__data::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
 .cartao {
-  background: var(--p-surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: color-mix(in srgb, #0c1019 88%, transparent); border: 1px solid var(--line-strong); border-radius: var(--r-lg);
   margin-bottom: var(--s-3);
-  transition: transform 120ms var(--ease), border-color 120ms var(--ease), box-shadow 120ms var(--ease);
 }
 @media (hover: hover) and (pointer: fine) {
-  .cartao:not(.aberto):hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: 0 8px 24px color-mix(in srgb, #000 10%, transparent); transition-duration: 180ms; }
+  .cartao:not(.aberto):hover { border-color: color-mix(in srgb, var(--p-accent) 55%, transparent); }
 }
 .cartao__cab { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: var(--s-1) var(--s-4); padding: var(--s-4) var(--s-5); text-align: left; border-radius: var(--r-lg); }
-.cartao__tipo { grid-column: 1; display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--t-label); font-weight: 500; color: var(--p-muted); }
+.cartao__tipo { grid-column: 1; display: inline-flex; align-items: center; gap: var(--s-2); font: 500 12px/1.4 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--p-muted); }
 .cartao__tipo .sep { opacity: .6; }
 .cartao__titulo { grid-column: 1; font: 500 var(--t-h3)/1.35 var(--font-text); letter-spacing: 0; color: var(--p-ink); }
 .cartao__meta { grid-column: 1; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); font-size: var(--t-small); color: var(--p-muted); }

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+<style>
+.t{fill:none;stroke:#7367f0;stroke-opacity:.55;stroke-width:1.5}
+.t2{fill:none;stroke:#e9edf3;stroke-opacity:.16;stroke-width:1}
+.p{fill:#0a0d14;stroke:#7367f0;stroke-opacity:.6;stroke-width:1.4}
+.chip{fill:#0f1320;stroke:#7367f0;stroke-opacity:.7;stroke-width:1.6}
+.pulso{fill:none;stroke:#b9b2ff;stroke-width:2;stroke-linecap:round;filter:url(#brilho)}
+@keyframes corre{from{stroke-dashoffset:var(--c)}to{stroke-dashoffset:0}}
+.pulso{animation:corre var(--d) linear infinite;animation-delay:var(--a)}
+@media (prefers-reduced-motion: reduce){.pulso{animation:none;display:none}}
+</style>
+<defs>
+<filter id="brilho" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<radialGradient id="luz" cx="1200" cy="560" r="620" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7367f0" stop-opacity=".38"/><stop offset="1" stop-color="#7367f0" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1440" height="900" fill="url(#luz)"/>
+<path class="t2" d="M1148.0 522.0L1128.0 522.0L969.1 363.1L758.7 363.1L663.0 458.7L516.5 458.7"/>
+<path class="t2" d="M1148.0 578.0L1044.2 578.0L918.5 452.3L615.2 452.3"/>
+<path class="t2" d="M1148.0 634.0L1019.0 634.0L936.9 716.1L702.5 716.1"/>
+<path class="t2" d="M1288.0 559.3L1369.1 559.3L1458.1 470.3L1568.2 470.3"/>
+<path class="t2" d="M1288.0 615.3L1347.9 615.3L1452.3 719.8L1672.0 719.8L1783.6 608.2L1915.1 608.2"/>
+<path class="t2" d="M1180.7 508.0L1180.7 417.6L1101.6 338.5L1101.6 192.5L1203.1 91.0L1203.1 -124.5"/>
+<path class="t2" d="M1236.7 508.0L1236.7 377.4L1390.5 223.5L1390.5 -68.0"/>
+<path class="t2" d="M1162.0 648.0L1162.0 726.7L1035.7 853.0L1035.7 974.9"/>
+<path class="t2" d="M1218.0 648.0L1218.0 784.2L1343.1 909.4L1343.1 1038.6L1294.3 1087.4L1294.3 1240.3"/>
+<path class="t2" d="M1274.0 648.0L1274.0 683.7L1400.3 810.0L1400.3 1102.2L1290.8 1211.7L1290.8 1423.9"/>
+<path class="t" d="M1130.0 504.0L1110.0 504.0L951.1 345.1L740.7 345.1L645.0 440.7L498.5 440.7"/>
+<path class="t" d="M1130.0 522.7L1070.5 522.7L935.2 387.4L482.6 387.4"/>
+<path class="t" d="M1130.0 541.3L1027.9 541.3L908.8 422.3L424.1 422.3L360.4 486.0L178.9 486.0"/>
+<path class="t" d="M1130.0 560.0L1026.2 560.0L900.5 434.3L597.2 434.3"/>
+<path class="t" d="M1130.0 578.7L1013.1 578.7L965.9 625.9L639.1 625.9"/>
+<path class="t" d="M1130.0 597.3L1027.4 597.3L907.3 717.5L547.0 717.5"/>
+<path class="t" d="M1130.0 616.0L1001.0 616.0L918.9 698.1L684.5 698.1"/>
+<path class="t" d="M1270.0 504.0L1329.9 504.0L1381.2 452.6L1518.6 452.6L1575.2 509.2L1802.6 509.2"/>
+<path class="t" d="M1270.0 522.7L1356.9 522.7L1489.0 390.6L1777.2 390.6L1831.8 445.2L1984.0 445.2"/>
+<path class="t" d="M1270.0 541.3L1351.1 541.3L1440.1 452.3L1550.2 452.3"/>
+<path class="t" d="M1270.0 560.0L1296.6 560.0L1374.8 481.8L1607.5 481.8"/>
+<path class="t" d="M1270.0 578.7L1351.8 578.7L1405.0 631.8L1570.4 631.8L1633.2 569.0L1758.0 569.0"/>
+<path class="t" d="M1270.0 597.3L1329.9 597.3L1434.3 701.8L1654.0 701.8L1765.6 590.2L1897.1 590.2"/>
+<path class="t" d="M1270.0 616.0L1393.6 616.0L1512.5 734.9L1737.4 734.9"/>
+<path class="t" d="M1144.0 490.0L1144.0 409.4L1017.5 282.9L1017.5 -21.3L1111.3 -115.1L1111.3 -205.3"/>
+<path class="t" d="M1162.7 490.0L1162.7 399.6L1083.6 320.5L1083.6 174.5L1185.1 73.0L1185.1 -142.5"/>
+<path class="t" d="M1181.3 490.0L1181.3 456.7L1036.6 312.0L1036.6 231.8L1080.5 188.0L1080.5 132.4"/>
+<path class="t" d="M1200.0 490.0L1200.0 350.5L1081.5 231.9L1081.5 134.4L1164.8 51.1L1164.8 -16.5"/>
+<path class="t" d="M1218.7 490.0L1218.7 359.4L1372.5 205.5L1372.5 -86.0"/>
+<path class="t" d="M1237.3 490.0L1237.3 361.1L1373.9 224.5L1373.9 92.9L1321.5 40.6L1321.5 -14.7"/>
+<path class="t" d="M1256.0 490.0L1256.0 469.8L1372.4 353.5L1372.4 233.3"/>
+<path class="t" d="M1144.0 630.0L1144.0 708.7L1017.7 835.0L1017.7 956.9"/>
+<path class="t" d="M1162.7 630.0L1162.7 678.2L1080.3 760.6L1080.3 1053.1L1154.3 1127.1L1154.3 1167.7"/>
+<path class="t" d="M1181.3 630.0L1181.3 759.6L1062.2 878.7L1062.2 1178.5L1173.2 1289.5L1173.2 1367.1"/>
+<path class="t" d="M1200.0 630.0L1200.0 766.2L1325.1 891.4L1325.1 1020.6L1276.3 1069.4L1276.3 1222.3"/>
+<path class="t" d="M1218.7 630.0L1218.7 656.3L1356.4 794.0L1356.4 1036.2"/>
+<path class="t" d="M1237.3 630.0L1237.3 709.8L1271.9 744.4L1271.9 833.0"/>
+<path class="t" d="M1256.0 630.0L1256.0 665.7L1382.3 792.0L1382.3 1084.2L1272.8 1193.7L1272.8 1405.9"/>
+<circle class="p" cx="498.5" cy="440.7" r="4"/>
+<circle class="p" cx="482.6" cy="387.4" r="4"/>
+<circle class="p" cx="178.9" cy="486.0" r="4"/>
+<circle class="p" cx="597.2" cy="434.3" r="4"/>
+<circle class="p" cx="639.1" cy="625.9" r="4"/>
+<circle class="p" cx="547.0" cy="717.5" r="4"/>
+<circle class="p" cx="684.5" cy="698.1" r="4"/>
+<circle class="p" cx="1802.6" cy="509.2" r="4"/>
+<circle class="p" cx="1984.0" cy="445.2" r="4"/>
+<circle class="p" cx="1550.2" cy="452.3" r="4"/>
+<circle class="p" cx="1607.5" cy="481.8" r="4"/>
+<circle class="p" cx="1758.0" cy="569.0" r="4"/>
+<circle class="p" cx="1897.1" cy="590.2" r="4"/>
+<circle class="p" cx="1737.4" cy="734.9" r="4"/>
+<circle class="p" cx="1111.3" cy="-205.3" r="4"/>
+<circle class="p" cx="1185.1" cy="-142.5" r="4"/>
+<circle class="p" cx="1080.5" cy="132.4" r="4"/>
+<circle class="p" cx="1164.8" cy="-16.5" r="4"/>
+<circle class="p" cx="1372.5" cy="-86.0" r="4"/>
+<circle class="p" cx="1321.5" cy="-14.7" r="4"/>
+<circle class="p" cx="1372.4" cy="233.3" r="4"/>
+<circle class="p" cx="1017.7" cy="956.9" r="4"/>
+<circle class="p" cx="1154.3" cy="1167.7" r="4"/>
+<circle class="p" cx="1173.2" cy="1367.1" r="4"/>
+<circle class="p" cx="1276.3" cy="1222.3" r="4"/>
+<circle class="p" cx="1356.4" cy="1036.2" r="4"/>
+<circle class="p" cx="1271.9" cy="833.0" r="4"/>
+<circle class="p" cx="1272.8" cy="1405.9" r="4"/>
+<rect class="chip" x="1130" y="490" width="140" height="140" rx="6"/>
+<rect fill="none" stroke="#7367f0" stroke-opacity=".35" x="1148" y="508" width="104" height="104" rx="3"/>
+</svg>
