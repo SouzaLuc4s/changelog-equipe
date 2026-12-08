@@ -1,0 +1,22 @@
+{
+  "name": "changelog-equipe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gerar": "node scripts/gerar.mjs",
+    "dev": "node scripts/gerar.mjs && vitepress dev docs",
+    "build": "node scripts/gerar.mjs && vitepress build docs",
+    "preview": "vitepress preview docs",
+    "nova": "node scripts/nova-entrada.mjs",
+    "usuario": "node scripts/usuario.mjs"
+  },
+  "dependencies": {
+    "@vercel/functions": "^3.12.2"
+  },
+  "devDependencies": {
+    "gray-matter": "^4.0.3",
+    "markdown-it": "^15.0.3",
+    "vercel": "^68.7.0",
+    "vitepress": "^1.6.4"
+  }
+}
