@@ -16,6 +16,7 @@ create table if not exists public.entradas (
   tipo           text not null,   -- categoria (lib/tipos.js), validada na API
   campo          text not null default '',
   operacao       text not null,
+  ambiente       text not null default '',
   chatbot        text not null default '',
   titulo         text not null,
   detalhes       text not null default '',
@@ -99,3 +100,6 @@ grant execute on function public.encerrar_sessoes(text) to service_role;
 
 -- A tabela antiga de tentativas não é mais usada.
 drop table if exists public.tentativas_login;
+
+-- Ambiente da alteração (ao lado da operação no registro). Opcional.
+alter table public.entradas add column if not exists ambiente text not null default '';

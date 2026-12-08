@@ -20,6 +20,7 @@ function validar(c) {
     tipo: String(c.tipo || '').trim(),
     campo: String(c.campo || '').trim(),
     operacao: String(c.operacao || '').trim(),
+    ambiente: String(c.ambiente || '').trim(),
     chatbot: String(c.chatbot || '').trim(),
     titulo: String(c.titulo || '').trim(),
     detalhes: String(c.detalhes || '')
@@ -29,7 +30,7 @@ function validar(c) {
   if (!campoValido(v.tipo, v.campo)) return [null, 'Escolha o que foi alterado.']
   if (!v.operacao) return [null, 'Informe a operação.']
   if (!v.titulo) return [null, 'Informe o título.']
-  if (v.operacao.length > 100 || v.chatbot.length > 100) return [null, 'Operação/chatbot com no máximo 100 caracteres.']
+  if (v.operacao.length > 100 || v.ambiente.length > 100 || v.chatbot.length > 100) return [null, 'Operação, ambiente e chatbot com no máximo 100 caracteres.']
   if (v.titulo.length > 200) return [null, 'Título com no máximo 200 caracteres.']
   if (v.detalhes.length > 20000) return [null, 'Detalhes com no máximo 20.000 caracteres.']
   return [v, null]

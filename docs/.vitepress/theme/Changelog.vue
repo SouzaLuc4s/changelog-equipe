@@ -78,7 +78,7 @@ const abertos = ref(new Set())
 
 // ---- formulário ----
 const hoje = () => new Date().toLocaleDateString('sv-SE')
-const vazio = () => ({ data: hoje(), tipo: '', campo: '', operacao: '', chatbot: '', titulo: '', detalhes: '' })
+const vazio = () => ({ data: hoje(), tipo: '', campo: '', operacao: '', ambiente: '', chatbot: '', titulo: '', detalhes: '' })
 const form = ref(vazio())
 const editando = ref(null)
 const salvando = ref(false)
@@ -153,7 +153,7 @@ async function prepararRegistro() {
     const e = entradas.value.find((x) => x.id === id)
     if (e) {
       editando.value = e.id
-      form.value = { data: e.data, tipo: e.tipo, campo: e.campo, operacao: e.operacao, chatbot: e.chatbot, titulo: e.titulo, detalhes: e.detalhes }
+      form.value = { data: e.data, tipo: e.tipo, campo: e.campo, operacao: e.operacao, ambiente: e.ambiente || '', chatbot: e.chatbot, titulo: e.titulo, detalhes: e.detalhes }
     } else if (!falha.value) {
       erroForm.value = 'Essa alteração não existe mais. Você pode registrar uma nova.'
     }
@@ -248,6 +248,7 @@ async function remover(e) {
 
 // ---- listas e contagens ----
 const operacoes = computed(() => [...new Set(entradas.value.map((e) => e.operacao))].sort())
+const ambientes = computed(() => [...new Set(entradas.value.map((e) => e.ambiente).filter(Boolean))].sort())
 const chatbots = computed(() => [...new Set(entradas.value.map((e) => e.chatbot).filter(Boolean))].sort())
 const membros = computed(() => {
   const m = new Map(entradas.value.map((e) => [e.membro, e.nomeMembro]))
@@ -262,7 +263,7 @@ const semMenu = computed(() => {
       (!membro.value || e.membro === membro.value) &&
       (!de.value || e.data >= de.value) &&
       (!ate.value || e.data <= ate.value) &&
-      (!termo || `${e.titulo} ${e.chatbot} ${e.operacao} ${e.detalhes}`.toLowerCase().includes(termo))
+      (!termo || `${e.titulo} ${e.chatbot} ${e.operacao} ${e.ambiente || ''} ${e.detalhes}`.toLowerCase().includes(termo))
   )
 })
 
@@ -433,9 +434,11 @@ function sair() {
           <div class="grade3">
             <label class="campo"><span>Data</span><input v-model="form.data" type="date" required /></label>
             <label class="campo"><span>Operação</span><input v-model="form.operacao" list="cl-ops" maxlength="100" placeholder="Bela Car" required /></label>
+            <label class="campo"><span>Ambiente <small>opcional</small></span><input v-model="form.ambiente" list="cl-ambs" maxlength="100" placeholder="genesistelecom" /></label>
             <label class="campo"><span>Chatbot <small>opcional</small></span><input v-model="form.chatbot" list="cl-bots" maxlength="100" placeholder="SDR vendas" /></label>
           </div>
           <datalist id="cl-ops"><option v-for="o in operacoes" :key="o" :value="o" /></datalist>
+          <datalist id="cl-ambs"><option v-for="a in ambientes" :key="a" :value="a" /></datalist>
           <datalist id="cl-bots"><option v-for="b in chatbots" :key="b" :value="b" /></datalist>
 
           <label class="campo"><span>Título</span><input v-model="form.titulo" maxlength="200" placeholder="Resumo da alteração em uma linha" required /></label>
@@ -498,6 +501,7 @@ function sair() {
               <h3 class="cartao__titulo">{{ e.titulo }}</h3>
               <span class="cartao__meta">
                 <span>{{ e.operacao }}</span>
+                <span v-if="e.ambiente">{{ e.ambiente }}</span>
                 <span v-if="e.chatbot">{{ e.chatbot }}</span>
                 <span>{{ e.nomeMembro }}</span>
               </span>
@@ -670,7 +674,8 @@ function sair() {
 .opcao.ativo { border-color: var(--p-action); background: color-mix(in srgb, var(--p-action) 12%, var(--p-bg)); }
 .opcao input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .opcao:has(input:focus-visible) { outline: 2px solid var(--p-action); outline-offset: 2px; }
-.grade3 { display: grid; grid-template-columns: 180px 1fr 1fr; gap: var(--s-4); }
+.grade3 { display: grid; grid-template-columns: 170px repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+@media (max-width: 1100px) { .grade3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .form__acoes { display: flex; justify-content: flex-end; gap: var(--s-3); }
 .erro { margin: 0; color: var(--p-danger); font-size: var(--t-small); }
 @media (max-width: 640px) {
