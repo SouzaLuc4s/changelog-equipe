@@ -1,5 +1,5 @@
 import { ipAddress } from '@vercel/functions'
-import { conferirSenha, criarToken, cookieSessao, destinoSeguro, hashSenha } from '../lib/auth.js'
+import { conferirSenha, criarToken, cookieSessao, destinoSeguro, hashSenha, vemDoSite, recusado } from '../lib/auth.js'
 import { buscarUsuario, consumirTentativa, liberarTentativas } from '../lib/db.js'
 import { USUARIO_RE } from '../lib/tipos.js'
 
@@ -27,6 +27,8 @@ function redirecionar(local, cookie) {
 }
 
 export async function POST(request) {
+  // Outro site não pode logar alguém na conta de outra pessoa.
+  if (!vemDoSite(request)) return recusado()
   const form = await request.formData()
   const usuario = String(form.get('usuario') || '').trim().toLowerCase()
   const senha = String(form.get('senha') || '')

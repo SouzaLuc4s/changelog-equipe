@@ -1,6 +1,6 @@
 // Cadastro pelo próprio site. Exige o código de convite (variável CODIGO_CONVITE na Vercel).
 import { ipAddress } from '@vercel/functions'
-import { hashSenha, criarToken, cookieSessao } from '../lib/auth.js'
+import { hashSenha, criarToken, cookieSessao, vemDoSite, recusado } from '../lib/auth.js'
 import { criarUsuario, consumirTentativa } from '../lib/db.js'
 import { USUARIO_RE } from '../lib/tipos.js'
 
@@ -20,6 +20,7 @@ function iguais(a, b) {
 }
 
 export async function POST(request) {
+  if (!vemDoSite(request)) return recusado()
   const form = await request.formData()
   const usuario = String(form.get('usuario') || '').trim().toLowerCase()
   const nome = String(form.get('nome') || '').trim()

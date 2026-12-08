@@ -4,7 +4,7 @@
 //   PUT    ?id=      → edita
 //   DELETE ?id=      → exclui
 import MarkdownIt from 'markdown-it'
-import { sessaoDaRequisicao } from '../lib/auth.js'
+import { sessaoDaRequisicao, vemDoSite } from '../lib/auth.js'
 import { listarEntradas, criarEntrada, atualizarEntrada, excluirEntrada, sessaoValida } from '../lib/db.js'
 import { CATEGORIAS, campoValido } from '../lib/tipos.js'
 
@@ -48,6 +48,13 @@ async function corpo(request) {
 }
 
 async function comSessao(request, fn) {
+  // Gravações só de páginas do próprio site, e com corpo JSON (um formulário de
+  // outro site não consegue mandar application/json sem passar pelo CORS).
+  if (request.method !== 'GET') {
+    if (!vemDoSite(request)) return erro('Pedido recusado: envie pelo próprio site.', 403)
+    const tipo = request.headers.get('content-type') || ''
+    if (request.method !== 'DELETE' && !tipo.startsWith('application/json')) return erro('Envie os dados em JSON.', 415)
+  }
   const eu = await sessaoDaRequisicao(request)
   if (!eu) return erro('Sessão expirada. Entre de novo.', 401)
   try {
