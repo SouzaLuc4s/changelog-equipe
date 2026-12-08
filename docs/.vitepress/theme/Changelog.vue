@@ -277,7 +277,7 @@ function sair() {
       >
         <span /><span /><span />
       </button>
-      <span class="marca"><img src="/favicon.svg" alt="" width="24" height="24" /> Changelog da Equipe</span>
+      <span class="marca"><img src="/logo.svg" alt="" width="24" height="24" /><span class="marca__nome">Changelog da Equipe</span></span>
       <button class="btn btn--primary topo__novo" type="button" @click="novo">Registrar alteração</button>
     </header>
 
@@ -493,9 +493,11 @@ function sair() {
 @media (max-width: 640px) {
   .topo { padding-right: var(--s-3); }
   .marca { font-size: 16px; }
-  .marca img { display: none; }
   .topo__novo { padding: 0 var(--s-4); }
   .miolo { padding: var(--s-5) var(--s-4) var(--s-7); }
+}
+@media (max-width: 460px) {
+  .marca__nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* ---------- itens do menu ---------- */
