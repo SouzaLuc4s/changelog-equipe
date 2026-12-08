@@ -4,10 +4,12 @@ import { useRouter } from 'vitepress'
 import { CATEGORIAS } from '../../../lib/tipos.js'
 import { gerarPdfAlteracao } from './pdf.js'
 
-// A mesma tela serve três páginas: a lista (/), o registro (/registrar) e o detalhe
-// de uma alteração (/alteracao?id=), que é o formulário do registro só para leitura.
+// A mesma tela serve quatro páginas: a lista (/), o registro (/registrar), o detalhe
+// de uma alteração (/alteracao?id=), que é o formulário do registro só para leitura,
+// e a conexão com o Claude (/claude), onde cada um gera e revoga os seus tokens.
 const props = defineProps({ tela: { type: String, default: 'lista' } })
-const registro = computed(() => props.tela !== 'lista') // páginas com o formulário
+const registro = computed(() => props.tela === 'registro' || props.tela === 'detalhe') // páginas com o formulário
+const conexao = computed(() => props.tela === 'claude')
 const detalhe = computed(() => props.tela === 'detalhe')
 const vendo = ref(null) // alteração aberta no detalhe
 const router = useRouter()
@@ -48,7 +50,7 @@ const sel = ref({ tipo: '', campo: '' })
 const abertas = ref(new Set())
 
 function escolherMenu(tipo = '', campo = '') {
-  if (registro.value) {
+  if (registro.value || conexao.value) {
     const q = new URLSearchParams()
     if (tipo) q.set('tipo', tipo)
     if (campo) q.set('campo', campo)
@@ -61,7 +63,7 @@ function escolherMenu(tipo = '', campo = '') {
 }
 // O nome no topo volta à página inicial: todas as alterações, sem filtro.
 function irInicio() {
-  if (registro.value) return sairDoRegistro('/')
+  if (registro.value || conexao.value) return sairDoRegistro('/')
   escolherMenu()
   limpar()
   window.scrollTo({ top: 0, behavior: 'auto' })
@@ -129,7 +131,9 @@ onMounted(() => {
   requestAnimationFrame(() => requestAnimationFrame(() => { pronto.value = true }))
   mq.addEventListener('change', ajustarTela)
   window.addEventListener('keydown', teclaEsc)
+  site.value = location.origin
   if (registro.value) prepararRegistro()
+  else if (conexao.value) prepararConexao()
   else prepararLista()
 })
 
@@ -342,6 +346,70 @@ function dataBR(iso) {
 
 const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
+// ---- conexão com o Claude (tokens pessoais) ----
+const site = ref('https://changelog-equipe.vercel.app')
+const tokens = ref([])
+const nomeToken = ref('')
+const tokenNovo = ref('') // aparece só uma vez, logo depois de gerar
+const gerandoToken = ref(false)
+const erroToken = ref('')
+const copiado = ref('')
+const urlSkill = computed(() => `${site.value}/skill/changelog-devsky.md`)
+
+// Um comando só: guarda o token numa variável de ambiente do usuário e instala a skill.
+const cmdWindows = computed(() =>
+  `$t='${tokenNovo.value}'; [Environment]::SetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN', $t, 'User'); $d="$HOME\\.claude\\skills\\changelog-devsky"; New-Item -ItemType Directory -Force $d | Out-Null; curl.exe -fsS -o "$d\\SKILL.md" ${urlSkill.value}; 'Pronto. Feche e abra o Claude de novo.'`
+)
+const cmdUnix = computed(() =>
+  `t='${tokenNovo.value}'; for f in ~/.zshrc ~/.bashrc; do printf "\\nexport CHANGELOG_DEVSKY_TOKEN='%s'\\n" "$t" >> "$f"; done; mkdir -p ~/.claude/skills/changelog-devsky && curl -fsS -o ~/.claude/skills/changelog-devsky/SKILL.md ${urlSkill.value} && echo "Pronto. Feche e abra o Claude de novo."`
+)
+const cmdAtualizar = computed(() => `curl.exe -fsS -o "$HOME\\.claude\\skills\\changelog-devsky\\SKILL.md" ${urlSkill.value}`)
+
+async function prepararConexao() {
+  formInicial = JSON.stringify(form.value)
+  carregar() // contagens do menu lateral e nome no rodapé
+  try {
+    tokens.value = (await api('GET', '/api/tokens')).tokens
+  } catch (e) {
+    erroToken.value = e.message
+  }
+}
+
+async function gerarToken() {
+  gerandoToken.value = true
+  erroToken.value = ''
+  try {
+    const { token, item } = await api('POST', '/api/tokens', { nome: nomeToken.value })
+    tokenNovo.value = token
+    tokens.value = [item, ...tokens.value]
+    nomeToken.value = ''
+  } catch (e) {
+    erroToken.value = e.message
+  } finally {
+    gerandoToken.value = false
+  }
+}
+
+async function revogar(t) {
+  if (!confirm(`Revogar o token "${t.nome}"? O Claude que usa esse token deixa de registrar alterações.`)) return
+  try {
+    await api('DELETE', `/api/tokens?id=${encodeURIComponent(t.id)}`)
+    tokens.value = tokens.value.filter((x) => x.id !== t.id)
+  } catch (e) {
+    alert(e.message)
+  }
+}
+
+async function copiar(texto, qual) {
+  try {
+    await navigator.clipboard.writeText(texto)
+    copiado.value = qual
+    setTimeout(() => { if (copiado.value === qual) copiado.value = '' }, 2500)
+  } catch {
+    alert('Não deu para copiar. Selecione o texto e copie com Ctrl+C.')
+  }
+}
+
 // Sair encerra a sessão no servidor (POST), não só no navegador.
 function sair() {
   const f = document.createElement('form')
@@ -413,6 +481,10 @@ function sair() {
         </div>
       </nav>
 
+      <a class="lateral__claude" href="/claude" :aria-current="conexao ? 'page' : undefined" @click.prevent="conexao ? fecharMenuMovel() : sairDoRegistro('/claude')">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.5 2.5 0 013.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 01-3.5-3.5L5.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+        Conectar ao Claude
+      </a>
       <footer class="lateral__pe">
         <span class="lateral__eu" v-if="eu">{{ eu.nome }}</span>
         <button class="btn btn--secondary" type="button" @click="sair">Sair</button>
@@ -422,7 +494,13 @@ function sair() {
     <!-- ===== conteúdo ===== -->
     <main id="conteudo" class="principal" tabindex="-1">
       <div class="miolo">
-        <header v-if="detalhe" class="cabeca">
+        <header v-if="conexao" class="cabeca">
+          <a class="voltar link" href="/" @click.prevent="irInicio">← Voltar para as alterações</a>
+          <p class="rotulo">Integração — Claude</p>
+          <h1>Conectar ao Claude</h1>
+          <p class="cabeca__texto">Com um token pessoal, o Claude registra no changelog as alterações que fizer com você nos chatbots do ChatX. Ele mostra o rascunho e só envia depois do seu ok, sempre no seu nome. O token registra e edita só as suas alterações, não exclui nada e pode ser revogado aqui a qualquer momento.</p>
+        </header>
+        <header v-else-if="detalhe" class="cabeca">
           <a class="voltar link" href="/" @click.prevent="fechar">← Voltar para as alterações</a>
           <p class="rotulo">Consulta — detalhe da alteração</p>
           <h1>Detalhe da alteração</h1>
@@ -498,7 +576,51 @@ function sair() {
           </div>
         </form>
 
-        <template v-if="!registro">
+        <template v-if="conexao">
+          <section class="painel form passos" aria-labelledby="passo-token">
+            <div class="term-barra" aria-hidden="true"><i /><i /><i />zsh — token@changelog</div>
+            <h2 id="passo-token">1. Gerar um token</h2>
+            <form v-if="!tokenNovo" class="gerar" @submit.prevent="gerarToken">
+              <label class="campo"><span>Nome do token</span><input v-model="nomeToken" maxlength="60" placeholder="Notebook do trabalho" required /></label>
+              <button class="btn btn--primary" type="submit" :disabled="gerandoToken">{{ gerandoToken ? 'Gerando…' : 'Gerar token' }}</button>
+            </form>
+            <p v-if="erroToken" class="erro" role="alert">{{ erroToken }}</p>
+            <template v-if="tokenNovo">
+              <p class="aviso-ok" role="status">Token gerado. Ele aparece só agora: rode o comando abaixo antes de sair desta página.</p>
+              <h2>2. Instalar no seu computador</h2>
+              <p class="passos__texto">No Windows, abra o <strong>PowerShell</strong>, cole o comando e aperte Enter. Ele guarda o token numa variável de ambiente só do seu usuário (<code>CHANGELOG_DEVSKY_TOKEN</code>) e instala a skill do changelog no Claude.</p>
+              <div class="cmd"><pre><code>{{ cmdWindows }}</code></pre><button type="button" class="btn btn--secondary" @click="copiar(cmdWindows, 'win')">{{ copiado === 'win' ? 'Copiado' : 'Copiar' }}</button></div>
+              <details class="outro">
+                <summary>macOS ou Linux</summary>
+                <div class="cmd"><pre><code>{{ cmdUnix }}</code></pre><button type="button" class="btn btn--secondary" @click="copiar(cmdUnix, 'unix')">{{ copiado === 'unix' ? 'Copiado' : 'Copiar' }}</button></div>
+              </details>
+              <h2>3. Usar</h2>
+              <p class="passos__texto">Feche e abra o Claude. Quando terminar uma alteração num chatbot, peça <strong>“registre no changelog”</strong>, ou espere o Claude sugerir. Ele monta o registro com o modelo do campo, mostra o rascunho e só envia depois do seu ok. Antes de mexer num chatbot, você também pode perguntar <strong>“o que já mudaram no chatbot X?”</strong>.</p>
+              <div class="form__acoes"><button type="button" class="btn btn--secondary" @click="tokenNovo = ''">Concluído</button></div>
+            </template>
+          </section>
+
+          <section class="tokens" aria-labelledby="titulo-tokens">
+            <h2 id="titulo-tokens" class="historico__titulo">Seus tokens</h2>
+            <p class="historico__texto">Gere um token para cada computador. Se perder um computador ou suspeitar de vazamento, revogue o token dele.</p>
+            <p v-if="!tokens.length" class="tokens__vazio">Nenhum token ainda.</p>
+            <ul v-else class="tokens__lista">
+              <li v-for="t in tokens" :key="t.id" class="cartao tokens__item">
+                <span class="tokens__info">
+                  <strong>{{ t.nome }}</strong>
+                  <span>termina em …{{ t.final }} · criado em {{ quando(t.criadoEm) }} · {{ t.usadoEm ? 'último uso em ' + quando(t.usadoEm) : 'nunca usado' }}</span>
+                </span>
+                <button type="button" class="btn btn--secondary btn--perigo" @click="revogar(t)">Revogar</button>
+              </li>
+            </ul>
+            <details class="outro">
+              <summary>Atualizar só a skill, sem trocar o token (Windows)</summary>
+              <div class="cmd"><pre><code>{{ cmdAtualizar }}</code></pre><button type="button" class="btn btn--secondary" @click="copiar(cmdAtualizar, 'skill')">{{ copiado === 'skill' ? 'Copiado' : 'Copiar' }}</button></div>
+            </details>
+          </section>
+        </template>
+
+        <template v-else-if="!registro">
         <header class="historico">
           <p class="rotulo">Consulta — histórico</p>
           <h2 class="historico__titulo">Alterações anteriores</h2>
@@ -793,6 +915,42 @@ function sair() {
 .pdf:hover, .pdf:focus-visible { color: var(--p-link); }
 .form__pdf { margin-right: auto; }
 .btn--perigo { color: var(--p-danger); }
+
+/* ---------- conexão com o Claude ---------- */
+.lateral__claude {
+  display: flex; align-items: center; gap: var(--s-3); min-height: 44px; margin: 0 var(--s-3) var(--s-3); padding: 0 var(--s-3);
+  border-radius: var(--r-md); font-size: var(--t-small); color: var(--p-muted); text-decoration: none;
+  transition: background-color var(--m-out) var(--ease), color var(--m-out) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) { .lateral__claude:hover { background: var(--tint); color: var(--p-ink); transition-duration: var(--m-in); } }
+.lateral__claude[aria-current="page"] { background: var(--tint); color: var(--p-ink); box-shadow: inset 2px 0 0 var(--p-action); }
+.cabeca__texto { margin: var(--s-4) 0 0; max-width: 68ch; color: var(--p-muted); }
+.passos h2 { font-size: 22px; }
+.passos .aviso-ok { margin: 0; }
+.passos__texto { margin: 0; max-width: 72ch; color: var(--p-muted); }
+.passos__texto strong { color: var(--p-ink); font-weight: 500; }
+.passos code { font: 13px var(--font-mono); color: var(--p-link); }
+.gerar { display: flex; align-items: flex-end; gap: var(--s-3); }
+.gerar .campo { flex: 1; max-width: 420px; }
+.cmd { display: flex; align-items: flex-start; gap: var(--s-3); }
+.cmd pre { flex: 1; min-width: 0; margin: 0; padding: var(--s-4); background: var(--p-bg); border: 1px solid var(--line); border-radius: var(--r-md); white-space: pre-wrap; word-break: break-all; }
+.cmd code { font: 13px/1.6 var(--font-mono); color: var(--p-ink); }
+.outro { margin-top: var(--s-2); }
+.outro summary { cursor: pointer; font: 500 13px/1.5 var(--font-mono); color: var(--p-muted); width: fit-content; }
+.outro summary:hover { color: var(--p-link); }
+.outro .cmd { margin-top: var(--s-3); }
+.tokens { padding-top: var(--s-6); border-top: 1px solid var(--line); }
+.tokens .historico__texto { margin-bottom: var(--s-5); }
+.tokens__vazio { color: var(--p-muted); }
+.tokens__lista { list-style: none; margin: 0 0 var(--s-5); padding: 0; }
+.tokens__item { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-4) var(--s-5); }
+.tokens__info { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.tokens__info strong { font-weight: 500; }
+.tokens__info span { font: 400 12px/1.5 var(--font-mono); color: var(--p-muted); }
+@media (max-width: 640px) {
+  .gerar, .cmd, .tokens__item { flex-direction: column; align-items: stretch; }
+  .gerar .campo { max-width: none; }
+}
 @media (max-width: 640px) {
   .cartao__cab { padding: var(--s-4); }
   .cartao__corpo { padding: var(--s-2) var(--s-4) var(--s-4); }

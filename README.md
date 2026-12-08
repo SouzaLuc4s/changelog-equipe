@@ -4,6 +4,8 @@ Site em VitePress, publicado na Vercel, com cadastro e login pelo próprio site.
 Usuários e alterações ficam no **Supabase** (ligado ao projeto pelo Marketplace da Vercel).
 Todos os usuários veem e registram alterações; cada um só edita e exclui as que registrou.
 
+O Claude também registra alterações: cada um gera um token pessoal na página `/claude` e instala a skill `changelog-devsky` com o comando que a página mostra. O Claude usa `/api/claude` com esse token, mostra o rascunho e só envia depois do ok; registra e edita só as alterações do dono do token e não exclui nada.
+
 ## Como a equipe usa
 
 1. Abrir o site → **Criar conta** → nome, usuário, senha e o **código de convite**.

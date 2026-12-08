@@ -103,3 +103,18 @@ drop table if exists public.tentativas_login;
 
 -- Ambiente da alteração (antes da operação no registro). Obrigatório para novas alterações (conferido na API); as antigas ficam vazias.
 alter table public.entradas add column if not exists ambiente text not null default '';
+
+-- Tokens do Claude (dez/2026): cada usuário gera tokens pessoais na página /claude.
+-- Guarda só o SHA-256 do token; "final" são os últimos 4 caracteres, para reconhecer.
+-- Apagar o usuário apaga os tokens dele.
+create table if not exists public.tokens_claude (
+  id         uuid primary key default gen_random_uuid(),
+  usuario    text not null references public.usuarios(usuario) on update cascade on delete cascade,
+  nome       text not null check (length(nome) between 1 and 60),
+  hash       text not null unique check (hash ~ '^[0-9a-f]{64}$'),
+  final      text not null,
+  criado_em  timestamptz not null default now(),
+  usado_em   timestamptz
+);
+create index if not exists tokens_claude_usuario_idx on public.tokens_claude (usuario);
+alter table public.tokens_claude enable row level security;
