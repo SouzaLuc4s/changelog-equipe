@@ -1,80 +1,67 @@
 # Changelog da Equipe
 
 Site em VitePress, publicado na Vercel, com login por usuário e senha.
-Cada membro só vê o próprio changelog (`/membros/<usuario>/`). Admins veem todos em `/admin/`.
+Cada pessoa cadastra as próprias alterações pelo site, no botão **+ Nova alteração**.
+Membros veem e editam só as próprias alterações; admins veem, editam e excluem todas.
 
-Cada alteração tem **data**, **operação**, **tipo** e (opcional) **chatbot**. Tipos:
+Cada alteração tem **data**, **operação**, **tipo**, **título**, **chatbot** (opcional) e **detalhes** (aceita Markdown).
+Tipos, cada um com uma aba no site:
 
-| `tipo` | Aba no site |
+| Tipo | Modelo dos detalhes |
 | --- | --- |
-| `prompt` | Alteração de prompt |
-| `bloco` | Blocos |
-| `funcao` | Criação de funções de chatbot |
-| `condicional` | Blocos condicionais |
+| Alteração de prompt | onde, prompt anterior, prompt novo, motivo |
+| Blocos | bloco(s), ação, o que mudou, motivo |
+| Criação de funções de chatbot | nome, parâmetros, retorno, onde é usada |
+| Blocos condicionais | condições/saídas em tabela, motivo |
 
-## Registrar uma alteração
-
-```powershell
-npm run nova
-```
-
-O script pergunta membro, tipo, data, operação, chatbot e título, e cria
-`changelog/<usuario>/<data>-<titulo>.md` com um modelo para o tipo escolhido.
-Preencha o arquivo e faça commit/push — a Vercel publica sozinha.
-
-Formato do arquivo (pode criar à mão também):
-
-```md
----
-data: 2026-12-08
-tipo: prompt
-operacao: "teste 1"
-chatbot: "Atendimento Vendas"
-titulo: "Agente de vendas passa a pedir o modelo antes do orçamento"
----
-
-## Prompt anterior
-...
-```
-
-Se faltar campo ou o tipo/data estiver errado, o build falha e diz qual arquivo corrigir.
+Os modelos ficam em `lib/tipos.js`.
 
 ## Usuários e senhas
 
+No PowerShell deste PC o `npm run` é bloqueado, então chame o `node` direto:
+
 ```powershell
-npm run usuario -- add maria "Maria Silva"
-npm run usuario -- add joao "Joao" --admin
-npm run usuario -- senha maria
-npm run usuario -- remover maria
-npm run usuario -- listar
+node scripts\usuario.mjs add maria "Maria Silva"
+node scripts\usuario.mjs add joao "Joao" --admin
+node scripts\usuario.mjs senha maria
+node scripts\usuario.mjs remover maria
+node scripts\usuario.mjs listar
 ```
 
 - As senhas ficam só como hash (PBKDF2) em `usuarios.local.json`, que **não vai para o git**.
-- O comando imprime o valor da variável `USUARIOS`: cole na Vercel e faça Redeploy.
-- `add` também cria `changelog/<usuario>/` e registra o membro em `changelog/membros.json` (esse vai para o git).
-- Remover da variável `USUARIOS` corta o acesso na hora, mesmo com sessão aberta.
+- O comando imprime o valor de `USUARIOS`. Cole na Vercel em *Settings → Environment Variables* e faça **Redeploy**.
+  Não envie o valor com pipe do PowerShell (`valor | vercel env add`): o PowerShell coloca um caractere invisível no início.
+- Remover alguém de `USUARIOS` corta o acesso na hora. As alterações dessa pessoa continuam no banco.
 
-## Publicar na Vercel
+## Onde ficam os dados
 
-1. Suba a pasta para um repositório **privado** no GitHub e importe na Vercel (o `vercel.json` já define build e saída).
-2. Em *Settings → Environment Variables* crie:
-   - `AUTH_SECRET` — texto aleatório com 32+ caracteres (o `npm run usuario` gera um em `.env.local`).
-   - `USUARIOS` — o JSON impresso pelo `npm run usuario`.
-3. Deploy.
+Num banco **Upstash Redis** ligado ao projeto pela Vercel (Storage). A Vercel cria as variáveis
+`KV_REST_API_URL` e `KV_REST_API_TOKEN`. As chaves usam o prefixo `cl:`.
+
+## Variáveis na Vercel
+
+| Variável | O que é |
+| --- | --- |
+| `AUTH_SECRET` | Texto aleatório de 32+ caracteres que assina a sessão |
+| `USUARIOS` | JSON com usuários, nomes, hash das senhas e quem é admin |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Criadas pela Vercel ao ligar o banco |
 
 ## Como a proteção funciona
 
-- `middleware.js` (Vercel Routing Middleware) roda antes de qualquer arquivo: sem sessão → `/login`; membro tentando abrir outro membro ou `/admin` → 403.
-- `scripts/gerar.mjs` gera uma página por membro que importa só o próprio JSON, então os dados de cada um ficam em `assets/membros_<usuario>_*.js`, que o middleware também bloqueia.
-- A busca local do VitePress está desligada de propósito: o índice juntaria todos os membros num arquivo só.
-- Sessão em cookie HttpOnly assinado (HMAC), válido por 12 h.
+- `middleware.js` roda antes de tudo: sem sessão, as páginas vão para `/login` e a API responde 401.
+- Os dados não ficam em arquivos do site: vêm só de `api/entradas.js`, que filtra pelo usuário da sessão.
+- A sessão fica num cookie HttpOnly assinado, válido por 12 h.
+
+## Publicar
+
+Cada push na `main` publica sozinho. Os commits precisam usar o e-mail noreply do GitHub
+(já configurado neste repositório), senão a Vercel bloqueia o deploy.
 
 ## Rodar localmente
 
 ```powershell
 npm install
-npm run dev
+npx vercel dev
 ```
 
-O `vitepress dev` **não** aplica o login (o middleware só roda na Vercel). Para testar com login: `npx vercel dev`.
-Depois de criar/editar entradas com o `dev` rodando, rode `npm run gerar` para atualizar.
+O `vitepress dev` sozinho mostra só a página, sem login e sem dados, porque o login e os dados dependem da Vercel.

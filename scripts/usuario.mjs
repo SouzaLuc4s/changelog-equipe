@@ -15,12 +15,10 @@ import { USUARIO_RE } from '../lib/tipos.js'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const arqUsuarios = path.join(raiz, 'usuarios.local.json')
-const arqMembros = path.join(raiz, 'changelog', 'membros.json')
 const arqEnv = path.join(raiz, '.env.local')
 
 const ler = (f, padrao) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : padrao)
 const usuarios = ler(arqUsuarios, {})
-const membros = ler(arqMembros, {})
 
 async function pedirSenha() {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
@@ -32,12 +30,13 @@ async function pedirSenha() {
 
 function salvar() {
   fs.writeFileSync(arqUsuarios, JSON.stringify(usuarios, null, 2))
-  fs.writeFileSync(arqMembros, JSON.stringify(membros, null, 2) + '\n')
   // .env.local para testar com `vercel dev`; o AUTH_SECRET é criado uma vez só.
   const envAtual = fs.existsSync(arqEnv) ? fs.readFileSync(arqEnv, 'utf8') : ''
   const segredo = envAtual.match(/^AUTH_SECRET=(.+)$/m)?.[1] || crypto.randomBytes(32).toString('base64url')
   const valor = JSON.stringify(usuarios)
-  fs.writeFileSync(arqEnv, `AUTH_SECRET=${segredo}\nUSUARIOS='${valor}'\n`)
+  // Mantém as outras variáveis (ex.: as do banco que a Vercel coloca aqui).
+  const outras = envAtual.split(/\r?\n/).filter((l) => l && !/^(AUTH_SECRET|USUARIOS)=/.test(l))
+  fs.writeFileSync(arqEnv, [`AUTH_SECRET=${segredo}`, `USUARIOS='${valor}'`, ...outras].join('\n') + '\n')
   console.log('\nCole na Vercel (Settings → Environment Variables) como USUARIOS:\n')
   console.log(valor)
   console.log('\nE depois faça Redeploy para valer.')
@@ -51,8 +50,6 @@ try {
     if (!USUARIO_RE.test(usuario || '')) throw new Error('Usuário deve ter só a-z, 0-9 e - (ex.: maria-silva).')
     if (!nome) throw new Error('Informe o nome: npm run usuario -- add maria "Maria Silva"')
     usuarios[usuario] = { nome, senha: await hashSenha(await pedirSenha()), admin }
-    membros[usuario] = { nome }
-    fs.mkdirSync(path.join(raiz, 'changelog', usuario), { recursive: true })
     salvar()
   } else if (cmd === 'senha') {
     if (!usuarios[usuario]) throw new Error(`Usuário ${usuario} não existe.`)
@@ -61,7 +58,7 @@ try {
   } else if (cmd === 'remover') {
     delete usuarios[usuario]
     salvar()
-    console.log(`(A pasta changelog/${usuario} e o registro em membros.json foram mantidos — apague se quiser tirar o histórico.)`)
+    console.log('(As alterações que essa pessoa registrou continuam no banco e aparecem para o admin.)')
   } else if (cmd === 'listar') {
     for (const [u, i] of Object.entries(usuarios)) console.log(`${u}\t${i.nome}${i.admin ? '\t(admin)' : ''}`)
   } else {
