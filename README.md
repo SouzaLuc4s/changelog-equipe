@@ -28,7 +28,7 @@ Formato do arquivo (pode criar à mão também):
 ---
 data: 2026-12-08
 tipo: prompt
-operacao: "Bela Car"
+operacao: "teste 1"
 chatbot: "Atendimento Vendas"
 titulo: "Agente de vendas passa a pedir o modelo antes do orçamento"
 ---
@@ -43,7 +43,7 @@ Se faltar campo ou o tipo/data estiver errado, o build falha e diz qual arquivo 
 
 ```powershell
 npm run usuario -- add maria "Maria Silva"
-npm run usuario -- add lucas "Lucas" --admin
+npm run usuario -- add joao "Joao" --admin
 npm run usuario -- senha maria
 npm run usuario -- remover maria
 npm run usuario -- listar
