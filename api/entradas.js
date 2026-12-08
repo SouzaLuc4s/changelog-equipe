@@ -1,11 +1,14 @@
 // /api/entradas — todos veem tudo; cada um edita e exclui só o que registrou.
-//   GET              → { eu, entradas }
+//   GET ?operacao=&membro=&de=&ate=&busca=&tipo=&campo=&limite=&offset=
+//                    → { eu, entradas } — uma página (até 100, padrão 30), mais recentes primeiro;
+//                      com offset 0 também { contagem, facetas } para o menu e os filtros
+//   GET ?id=         → { eu, entrada } — uma alteração (detalhe e edição)
 //   POST   {campos}  → cria uma alteração em nome do usuário logado
 //   PUT    ?id=      → edita
 //   DELETE ?id=      → exclui
 import MarkdownIt from 'markdown-it'
 import { json, erro, corpo, comSessao } from '../lib/http.js'
-import { listarEntradas, criarEntrada, atualizarEntrada, excluirEntrada } from '../lib/db.js'
+import { listarPagina, contarEntradas, facetasEntradas, buscarEntrada, criarEntrada, atualizarEntrada, excluirEntrada } from '../lib/db.js'
 import { validarEntrada as validar } from '../lib/validar.js'
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
@@ -14,8 +17,29 @@ const comHtml = (e) => ({ ...e, html: md.render(e.detalhes || '') })
 const idDe = (request) => new URL(request.url).searchParams.get('id') || ''
 const ID_RE = /^[0-9a-f-]{36}$/
 
+const DATA_RE = /^d{4}-d{2}-d{2}$/
+
 export function GET(request) {
-  return comSessao(request, async (eu) => json({ eu: { u: eu.u, nome: eu.nome }, entradas: (await listarEntradas()).map(comHtml) }))
+  return comSessao(request, async (eu) => {
+    const q = new URL(request.url).searchParams
+    const euApi = { u: eu.u, nome: eu.nome }
+    if (q.has('id')) {
+      const id = q.get('id')
+      const e = ID_RE.test(id) ? await buscarEntrada(id) : null
+      return json({ eu: euApi, entrada: e && comHtml(e) })
+    }
+    const texto = (k) => (q.get(k) || '').trim().slice(0, 200)
+    const data = (k) => (DATA_RE.test(q.get(k) || '') ? q.get(k) : '')
+    const filtros = { operacao: texto('operacao'), membro: texto('membro'), de: data('de'), ate: data('ate'), busca: texto('busca') }
+    const limite = q.has('limite') ? Math.min(100, Math.max(0, Math.floor(Number(q.get('limite'))) || 0)) : 30
+    const offset = Math.max(0, Math.floor(Number(q.get('offset'))) || 0)
+    const [entradas, contagem, facetas] = await Promise.all([
+      limite ? listarPagina({ ...filtros, tipo: texto('tipo'), campo: texto('campo'), limite, offset }) : [],
+      offset ? null : contarEntradas(filtros),
+      offset ? null : facetasEntradas()
+    ])
+    return json({ eu: euApi, entradas: entradas.map(comHtml), ...(offset ? {} : { contagem, facetas }) })
+  })
 }
 
 export function POST(request) {

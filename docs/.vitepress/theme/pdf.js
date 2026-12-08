@@ -125,7 +125,7 @@ export function pdfAlteracao(e, extra) {
     campo('Chatbot', e.chatbot),
     campo('Bloco', extra.bloco),
     campo('O que mudou', extra.campo),
-    campo('Registrada por', `${e.nomeMembro} (${e.membro}) em ${extra.quando(e.criadoEm)}`),
+    campo('Registrada por', `${e.nomeMembro} (${e.membro}) em ${extra.quando(e.criadoEm)}${e.origem === 'claude' ? ', pelo Claude' : ''}`),
     ...(e.atualizadoEm !== e.criadoEm ? [campo('Editada em', `${extra.quando(e.atualizadoEm)}${e.editadoPor ? ` por ${e.editadoPor}` : ''}`)] : []),
     campo('ID', e.id),
     { fonte: 'monoNegrito', corpo: 10, texto: '## Detalhes (Markdown, como foi registrado)', antes: 18 },

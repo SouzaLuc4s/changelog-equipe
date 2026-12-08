@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, nextTick, watch } from 'vue'
 import { useRouter } from 'vitepress'
 import { CATEGORIAS } from '../../../lib/tipos.js'
 import { gerarPdfAlteracao } from './pdf.js'
@@ -57,9 +57,11 @@ function escolherMenu(tipo = '', campo = '') {
     sairDoRegistro(q.toString() ? `/?${q}` : '/')
     return
   }
+  const mudou = sel.value.tipo !== tipo || sel.value.campo !== campo
   sel.value = { tipo, campo }
   if (tipo) abertas.value = new Set([...abertas.value, tipo])
   fecharMenuMovel()
+  if (mudou) carregar()
 }
 // O nome no topo volta à página inicial: todas as alterações, sem filtro.
 function irInicio() {
@@ -111,15 +113,71 @@ async function api(metodo, url, corpo) {
   return dados
 }
 
+// A lista vem do banco aos poucos: uma página por vez, já filtrada, com os números do
+// menu lateral e os nomes usados nos filtros.
+const POR_PAGINA = 30
+const contagemBanco = ref([]) // [{ tipo, campo, n }] com os filtros atuais (sem o menu)
+const facetas = ref({ operacoes: [], ambientes: [], chatbots: [], membros: [] })
+const carregandoMais = ref(false)
+
+function parametros(extra) {
+  const q = new URLSearchParams()
+  const f = { operacao: operacao.value, membro: membro.value, de: de.value, ate: ate.value, busca: busca.value.trim(), tipo: sel.value.tipo, campo: sel.value.campo, ...extra }
+  for (const [k, v] of Object.entries(f)) if (v !== '' && v != null) q.set(k, v)
+  return q
+}
+
+let pedido = 0 // só a resposta do último pedido vale (filtros mudando rápido)
 async function carregar() {
+  const meu = ++pedido
   carregando.value = true
   falha.value = ''
   try {
-    const d = await api('GET', '/api/entradas')
+    const d = await api('GET', `/api/entradas?${parametros({ limite: POR_PAGINA })}`)
+    if (meu !== pedido) return
     eu.value = d.eu
     entradas.value = d.entradas
+    contagemBanco.value = d.contagem
+    facetas.value = d.facetas
+  } catch (e) {
+    if (meu === pedido) falha.value = e.message
+  } finally {
+    if (meu === pedido) carregando.value = false
+  }
+}
+
+async function carregarMais() {
+  const meu = pedido
+  carregandoMais.value = true
+  try {
+    const d = await api('GET', `/api/entradas?${parametros({ limite: POR_PAGINA, offset: entradas.value.length })}`)
+    if (meu !== pedido) return
+    const ja = new Set(entradas.value.map((e) => e.id))
+    entradas.value = [...entradas.value, ...d.entradas.filter((e) => !ja.has(e.id))]
+  } catch (e) {
+    alert(e.message)
+  } finally {
+    carregandoMais.value = false
+  }
+}
+
+// Páginas sem a lista (registro, detalhe, Claude): só os números do menu e os nomes usados;
+// com id, também aquela alteração.
+async function carregarResumo(id) {
+  carregando.value = true
+  falha.value = ''
+  try {
+    const [r, d] = await Promise.all([
+      api('GET', '/api/entradas?limite=0'),
+      id ? api('GET', `/api/entradas?id=${encodeURIComponent(id)}`) : null
+    ])
+    eu.value = r.eu
+    contagemBanco.value = r.contagem
+    facetas.value = r.facetas
+    return d?.entrada || null
   } catch (e) {
     falha.value = e.message
+    return null
   } finally {
     carregando.value = false
   }
@@ -142,7 +200,10 @@ function prepararLista() {
   const q = new URLSearchParams(location.search)
   const tipo = CATEGORIAS[q.get('tipo')] ? q.get('tipo') : ''
   const campo = tipo && CATEGORIAS[tipo].campos[q.get('campo')] ? q.get('campo') : ''
-  if (tipo) escolherMenu(tipo, campo)
+  if (tipo) {
+    sel.value = { tipo, campo }
+    abertas.value = new Set([tipo])
+  }
   const msg = sessionStorage.getItem(CHAVE_AVISO)
   if (msg) {
     sessionStorage.removeItem(CHAVE_AVISO)
@@ -155,10 +216,9 @@ function prepararLista() {
 // Registro: novo (com categoria da URL) ou edição (?id=).
 async function prepararRegistro() {
   const q = new URLSearchParams(location.search)
-  await carregar()
   const id = q.get('id')
+  const e = await carregarResumo(id)
   if (detalhe.value) {
-    const e = entradas.value.find((x) => x.id === id)
     if (e) {
       vendo.value = e
       form.value = { data: e.data, tipo: e.tipo, campo: e.campo, operacao: e.operacao, ambiente: e.ambiente || '', chatbot: e.chatbot, titulo: e.titulo, detalhes: e.detalhes }
@@ -167,7 +227,6 @@ async function prepararRegistro() {
     return
   }
   if (id) {
-    const e = entradas.value.find((x) => x.id === id)
     if (e && e.membro !== eu.value?.u) {
       erroForm.value = `Só ${e.nomeMembro}, que registrou essa alteração, pode editá-la. Você pode registrar uma nova.`
     } else if (e) {
@@ -191,6 +250,7 @@ function sairDoRegistro(destino = '/') {
 }
 onBeforeUnmount(() => {
   clearTimeout(tempoAviso)
+  clearTimeout(tempoBusca)
   mq?.removeEventListener('change', ajustarTela)
   window.removeEventListener('keydown', teclaEsc)
 })
@@ -272,44 +332,42 @@ async function remover(e) {
   try {
     await api('DELETE', `/api/entradas?id=${encodeURIComponent(e.id)}`)
     entradas.value = entradas.value.filter((x) => x.id !== e.id)
+    contagemBanco.value = contagemBanco.value.map((c) => (c.tipo === e.tipo && c.campo === e.campo ? { ...c, n: c.n - 1 } : c))
   } catch (err) {
     alert(err.message)
   }
 }
 
 // ---- listas e contagens ----
-const operacoes = computed(() => [...new Set(entradas.value.map((e) => e.operacao))].sort())
-const ambientes = computed(() => [...new Set(entradas.value.map((e) => e.ambiente).filter(Boolean))].sort())
-const chatbots = computed(() => [...new Set(entradas.value.map((e) => e.chatbot).filter(Boolean))].sort())
-const membros = computed(() => {
-  const m = new Map(entradas.value.map((e) => [e.membro, e.nomeMembro]))
-  return [...m].sort((a, b) => a[1].localeCompare(b[1]))
-})
+const operacoes = computed(() => facetas.value.operacoes)
+const ambientes = computed(() => facetas.value.ambientes)
+const chatbots = computed(() => facetas.value.chatbots)
+const membros = computed(() => facetas.value.membros)
 
-const semMenu = computed(() => {
-  const termo = busca.value.trim().toLowerCase()
-  return entradas.value.filter(
-    (e) =>
-      (!operacao.value || e.operacao === operacao.value) &&
-      (!membro.value || e.membro === membro.value) &&
-      (!de.value || e.data >= de.value) &&
-      (!ate.value || e.data <= ate.value) &&
-      (!termo || `${e.titulo} ${e.chatbot} ${e.operacao} ${e.ambiente || ''} ${e.detalhes}`.toLowerCase().includes(termo))
-  )
-})
-
+// Números do menu: vêm do banco, com os filtros aplicados (sem a categoria escolhida).
 const contagem = computed(() => {
-  const c = { total: semMenu.value.length }
-  for (const e of semMenu.value) {
-    c[e.tipo] = (c[e.tipo] || 0) + 1
-    c[`${e.tipo}/${e.campo}`] = (c[`${e.tipo}/${e.campo}`] || 0) + 1
+  const c = { total: 0 }
+  for (const { tipo, campo, n } of contagemBanco.value) {
+    c.total += n
+    c[tipo] = (c[tipo] || 0) + n
+    c[`${tipo}/${campo}`] = (c[`${tipo}/${campo}`] || 0) + n
   }
   return c
 })
-
-const visiveis = computed(() =>
-  semMenu.value.filter((e) => (!sel.value.tipo || e.tipo === sel.value.tipo) && (!sel.value.campo || e.campo === sel.value.campo))
+// Quantas há na categoria escolhida; a lista mostra as primeiras e carrega mais sob demanda.
+const totalSel = computed(() =>
+  sel.value.campo ? contagem.value[`${sel.value.tipo}/${sel.value.campo}`] || 0 : sel.value.tipo ? contagem.value[sel.value.tipo] || 0 : contagem.value.total
 )
+const temMais = computed(() => entradas.value.length < totalSel.value)
+const visiveis = computed(() => entradas.value)
+
+// Filtros: o banco filtra; a busca espera a pessoa parar de digitar.
+let tempoBusca
+watch([operacao, membro, de, ate], () => { if (!registro.value && !conexao.value) carregar() })
+watch(busca, () => {
+  clearTimeout(tempoBusca)
+  tempoBusca = setTimeout(() => { if (!registro.value && !conexao.value) carregar() }, 350)
+})
 
 const porData = computed(() => {
   const grupos = []
@@ -367,7 +425,7 @@ const cmdAtualizar = computed(() => `curl.exe -fsS -o "$HOME\\.claude\\skills\\c
 
 async function prepararConexao() {
   formInicial = JSON.stringify(form.value)
-  carregar() // contagens do menu lateral e nome no rodapé
+  carregarResumo() // contagens do menu lateral e nome no rodapé
   try {
     tokens.value = (await api('GET', '/api/tokens')).tokens
   } catch (e) {
@@ -505,7 +563,7 @@ function sair() {
           <p class="rotulo">Consulta — detalhe da alteração</p>
           <h1>Detalhe da alteração</h1>
           <p class="cabeca__conta" v-if="vendo">
-            Registrada por {{ vendo.nomeMembro }} em {{ quando(vendo.criadoEm) }}<template v-if="vendo.atualizadoEm !== vendo.criadoEm"> · editada em {{ quando(vendo.atualizadoEm) }}</template>
+            Registrada por {{ vendo.nomeMembro }}<template v-if="vendo.origem === 'claude'"> via Claude</template> em {{ quando(vendo.criadoEm) }}<template v-if="vendo.atualizadoEm !== vendo.criadoEm"> · editada em {{ quando(vendo.atualizadoEm) }}</template>
           </p>
         </header>
         <header v-else-if="registro" class="cabeca">
@@ -518,7 +576,7 @@ function sair() {
           <p class="rotulo">{{ caminho.acima }}</p>
           <h1>{{ caminho.titulo }}</h1>
           <p class="cabeca__conta" v-if="!carregando && !falha">
-            {{ visiveis.length }} {{ visiveis.length === 1 ? 'alteração registrada' : 'alterações registradas' }}
+            {{ totalSel }} {{ totalSel === 1 ? 'alteração registrada' : 'alterações registradas' }}
           </p>
         </header>
 
@@ -653,7 +711,7 @@ function sair() {
           <p>Não deu para carregar as alterações: {{ falha }}</p>
           <button class="btn btn--secondary" type="button" @click="carregar">Tentar de novo</button>
         </div>
-        <div v-else-if="!entradas.length" class="aviso">
+        <div v-else-if="!contagem.total && !temFiltro" class="aviso">
           <p>Nenhuma alteração registrada ainda.</p>
           <button class="btn btn--primary" type="button" @click="novo">Registrar a primeira</button>
         </div>
@@ -670,6 +728,7 @@ function sair() {
                 <span>{{ e.operacao }}</span>
                 <span v-if="e.chatbot">{{ e.chatbot }}</span>
                 <span>{{ e.nomeMembro }}</span>
+                <span v-if="e.origem === 'claude'" class="via-claude" title="Registrada pelo Claude, com o token pessoal de quem aparece como autor">via Claude</span>
               </span>
               <svg class="cartao__seta" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </button>
@@ -677,7 +736,7 @@ function sair() {
               <div class="md" v-html="e.html" />
               <footer class="cartao__pe">
                 <span>
-                  Registrada em {{ quando(e.criadoEm) }}
+                  Registrada<template v-if="e.origem === 'claude'"> pelo Claude</template> em {{ quando(e.criadoEm) }}
                   <template v-if="e.atualizadoEm !== e.criadoEm"> · editada em {{ quando(e.atualizadoEm) }}<template v-if="e.editadoPor"> por {{ e.editadoPor }}</template></template>
                 </span>
                 <span class="cartao__botoes">
@@ -692,6 +751,12 @@ function sair() {
             </div>
           </article>
         </section>
+        <div v-if="!carregando && !falha && temMais" class="mais">
+          <button class="btn btn--secondary" type="button" :disabled="carregandoMais" @click="carregarMais">
+            {{ carregandoMais ? 'Carregando…' : 'Carregar mais alterações' }}
+          </button>
+          <span class="mais__conta">mostrando {{ entradas.length }} de {{ totalSel }}</span>
+        </div>
         </template>
       </div>
     </main>
@@ -915,6 +980,10 @@ function sair() {
 .pdf:hover, .pdf:focus-visible { color: var(--p-link); }
 .form__pdf { margin-right: auto; }
 .btn--perigo { color: var(--p-danger); }
+/* selo de quem registrou pelo Claude */
+.cartao__meta .via-claude { font: 500 11px/1.6 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--p-link); }
+.mais { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); margin: var(--s-6) 0 var(--s-4); }
+.mais__conta { font: 400 12px/1.4 var(--font-mono); color: var(--p-muted); }
 
 /* ---------- conexão com o Claude ---------- */
 .lateral__claude {

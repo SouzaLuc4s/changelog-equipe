@@ -2,13 +2,13 @@
 // (cabeçalho "Authorization: Bearer cldv_…", gerado na página /claude).
 //   GET                                   → { eu, hoje, categorias, ambientes, operacoes, chatbots }
 //   GET ?historico=1&operacao=&ambiente=&chatbot=&limite=  → { entradas } (as mais recentes)
-//   POST {campos}                         → registra em nome do dono do token
+//   POST {campos}                         → registra em nome do dono do token, com origem 'claude'
 //   PUT  ?id= {campos}                    → edita, só as alterações do dono do token
 // Não exclui nada. Não usa o cookie: uma página de outro site não consegue agir por ninguém aqui.
 import { ipAddress } from '@vercel/functions'
 import { hashTokenClaude, tokenDaRequisicao } from '../lib/auth.js'
 import { json, erro, corpo } from '../lib/http.js'
-import { atualizarEntrada, buscarEntradas, consumirTentativa, criarEntrada, listarEntradas, usuarioDoToken } from '../lib/db.js'
+import { atualizarEntrada, buscarEntradas, consumirTentativa, criarEntrada, facetasEntradas, usuarioDoToken } from '../lib/db.js'
 import { CATEGORIAS } from '../lib/tipos.js'
 import { validarEntrada } from '../lib/validar.js'
 
@@ -48,9 +48,8 @@ export function GET(request) {
       const entradas = await buscarEntradas({ operacao: texto('operacao'), ambiente: texto('ambiente'), chatbot: texto('chatbot'), limite })
       return json({ entradas: entradas.map((e) => ({ ...e, url: endereco(request, e.id) })) })
     }
-    const todas = await listarEntradas()
-    const unicos = (k) => [...new Set(todas.map((e) => e[k]).filter(Boolean))].sort()
-    return json({ eu, hoje: hoje(), categorias: catalogo, ambientes: unicos('ambiente'), operacoes: unicos('operacao'), chatbots: unicos('chatbot') })
+    const { ambientes, operacoes, chatbots } = await facetasEntradas()
+    return json({ eu, hoje: hoje(), categorias: catalogo, ambientes, operacoes, chatbots })
   })
 }
 
@@ -59,7 +58,7 @@ export function POST(request) {
     const c = await corpo(request)
     const [v, msg] = validarEntrada({ ...c, data: c.data || hoje() })
     if (msg) return erro(msg)
-    const e = await criarEntrada({ ...v, membro: eu.u })
+    const e = await criarEntrada({ ...v, membro: eu.u, origem: 'claude' })
     return json({ entrada: e, url: endereco(request, e.id) }, 201)
   })
 }

@@ -118,3 +118,90 @@ create table if not exists public.tokens_claude (
 );
 create index if not exists tokens_claude_usuario_idx on public.tokens_claude (usuario);
 alter table public.tokens_claude enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- Origem e paginação (dez/2026)
+-- ---------------------------------------------------------------------------
+
+-- De onde veio o registro: o formulário do site ou o Claude (/api/claude).
+alter table public.entradas add column if not exists origem text not null default 'site';
+alter table public.entradas drop constraint if exists entradas_origem_check;
+alter table public.entradas add constraint entradas_origem_check check (origem in ('site', 'claude'));
+
+-- Índices para a lista filtrada e paginada.
+create index if not exists entradas_operacao_idx on public.entradas (operacao);
+create index if not exists entradas_membro_idx on public.entradas (membro);
+
+-- Filtros da lista, iguais nas três funções abaixo. A busca procura o texto (sem
+-- diferenciar maiúsculas) em título, chatbot, operação, ambiente e detalhes.
+create or replace function public.entrada_passa(e public.entradas, p_operacao text, p_membro text, p_de date, p_ate date, p_busca text)
+returns boolean
+language sql immutable
+set search_path = public
+as $$
+  select (p_operacao is null or e.operacao = p_operacao)
+     and (p_membro is null or e.membro = p_membro)
+     and (p_de is null or e.data >= p_de)
+     and (p_ate is null or e.data <= p_ate)
+     and (p_busca is null or strpos(lower(e.titulo || ' ' || e.chatbot || ' ' || e.operacao || ' ' || e.ambiente || ' ' || e.detalhes), lower(p_busca)) > 0);
+$$;
+
+-- Uma página da lista, mais recentes primeiro, com o nome de quem registrou.
+create or replace function public.listar_entradas(
+  p_operacao text default null, p_membro text default null, p_de date default null, p_ate date default null,
+  p_busca text default null, p_tipo text default null, p_campo text default null,
+  p_limite int default 30, p_offset int default 0)
+returns jsonb
+language sql stable
+set search_path = public
+as $$
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.data desc, x.criado_em desc, x.id desc), '[]'::jsonb)
+  from (
+    select e.*, u.nome as nome_membro
+    from public.entradas e left join public.usuarios u on u.usuario = e.membro
+    where public.entrada_passa(e, p_operacao, p_membro, p_de, p_ate, p_busca)
+      and (p_tipo is null or e.tipo = p_tipo)
+      and (p_campo is null or e.campo = p_campo)
+    order by e.data desc, e.criado_em desc, e.id desc
+    limit greatest(0, least(p_limite, 100)) offset greatest(0, p_offset)
+  ) x;
+$$;
+
+-- Quantas alterações há em cada bloco › campo com os filtros (para o menu lateral).
+create or replace function public.contar_entradas(
+  p_operacao text default null, p_membro text default null, p_de date default null, p_ate date default null, p_busca text default null)
+returns jsonb
+language sql stable
+set search_path = public
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('tipo', tipo, 'campo', campo, 'n', n)), '[]'::jsonb)
+  from (
+    select e.tipo, e.campo, count(*) as n
+    from public.entradas e
+    where public.entrada_passa(e, p_operacao, p_membro, p_de, p_ate, p_busca)
+    group by e.tipo, e.campo
+  ) c;
+$$;
+
+-- Nomes já usados (filtros, sugestões do formulário e catálogo do Claude).
+create or replace function public.facetas_entradas()
+returns jsonb
+language sql stable
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'operacoes', coalesce((select jsonb_agg(v order by v) from (select distinct operacao v from public.entradas where operacao <> '') a), '[]'::jsonb),
+    'ambientes', coalesce((select jsonb_agg(v order by v) from (select distinct ambiente v from public.entradas where ambiente <> '') a), '[]'::jsonb),
+    'chatbots',  coalesce((select jsonb_agg(v order by v) from (select distinct chatbot v from public.entradas where chatbot <> '') a), '[]'::jsonb),
+    'membros',   coalesce((select jsonb_agg(jsonb_build_array(u.usuario, u.nome) order by u.nome) from public.usuarios u where exists (select 1 from public.entradas e where e.membro = u.usuario)), '[]'::jsonb)
+  );
+$$;
+
+revoke all on function public.entrada_passa(public.entradas, text, text, date, date, text) from public, anon, authenticated;
+revoke all on function public.listar_entradas(text, text, date, date, text, text, text, int, int) from public, anon, authenticated;
+revoke all on function public.contar_entradas(text, text, date, date, text) from public, anon, authenticated;
+revoke all on function public.facetas_entradas() from public, anon, authenticated;
+grant execute on function public.entrada_passa(public.entradas, text, text, date, date, text) to service_role;
+grant execute on function public.listar_entradas(text, text, date, date, text, text, text, int, int) to service_role;
+grant execute on function public.contar_entradas(text, text, date, date, text) to service_role;
+grant execute on function public.facetas_entradas() to service_role;
