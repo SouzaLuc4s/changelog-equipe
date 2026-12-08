@@ -10,55 +10,53 @@
   <link rel="icon" href="/favicon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..700&family=Figtree:wght@400..600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..700&family=Figtree:wght@400..600&family=DM+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/auth.css">
 </head>
 <body>
-  <section class="lado">
-    <a class="marca" href="/"><img src="/logo-chatx.png" alt="" width="62" height="28"> Changelog Devsky</a>
-    <div>
-      <h1>Sua conta no changelog dos chatbots.</h1>
-      <p>Com o código de convite da equipe, você registra e consulta as alterações de todas as operações.</p>
-    </div>
-    <ul class="tipos" aria-label="Categorias">
-      <li><i style="--c:#fb7185"></i>Agente de IA</li>
-      <li><i style="--c:#60a5fa"></i>Conteúdo</li>
-      <li><i style="--c:#fb923c"></i>Ação</li>
-      <li><i style="--c:#facc15"></i>Condição</li>
-      <li><i style="--c:#34d399"></i>Integração</li>
-      <li><i style="--c:#22d3ee"></i>Código</li>
-    </ul>
-  </section>
+  <div class="fundo" aria-hidden="true"><img src="/fundo-login.svg" alt=""></div>
 
-  <main class="area">
-    <form method="post" action="/api/cadastro" id="form" novalidate>
-      <h2>Criar conta</h2>
-      <p>Peça o código de convite a quem administra o changelog.</p>
-      <div class="campo">
-        <label for="nome">Seu nome</label>
-        <input id="nome" name="nome" maxlength="80" autocomplete="name" required autofocus>
+  <header class="barra">
+    <a class="marca" href="/"><img src="/logo-chatx.png" alt="" width="62" height="28"> Changelog Devsky</a>
+    <span class="barra__meta">Cadastro · com convite</span>
+  </header>
+
+  <main class="palco">
+    <section class="abertura">
+      <p class="rotulo">Cadastro — nova conta</p>
+      <h1>Changelog<br><em>Devsky</em></h1>
+      <div class="abaixo">
+        <p class="sub">Sua conta no changelog dos chatbots.</p>
+        <p class="texto">Com o código de convite da equipe, você registra e consulta as alterações de todas as operações. Peça o código a quem administra o changelog.</p>
       </div>
-      <div class="campo">
-        <label for="usuario">Usuário</label>
-        <input id="usuario" name="usuario" minlength="2" maxlength="40" pattern="[a-z0-9\-]+" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="usuario-dica">
-        <small id="usuario-dica">Letras minúsculas, números e hífen, como maria-silva.</small>
+    </section>
+
+    <form class="terminal" method="post" action="/api/cadastro" id="form" novalidate>
+      <div class="terminal__barra" aria-hidden="true"><i></i><i></i><i></i>zsh — cadastro@changelog</div>
+      <div class="terminal__corpo">
+        <h2><b>Criar conta</b> · preencha os cinco campos</h2>
+
+        <label class="cmd" for="nome"><span aria-hidden="true"><span class="p">$</span>set nome <span class="dim"># seu nome</span></span><span class="sr">Seu nome</span></label>
+        <input id="nome" name="nome" maxlength="80" autocomplete="name" placeholder="Maria Silva" required autofocus>
+
+        <label class="cmd" for="usuario"><span aria-hidden="true"><span class="p">$</span>useradd <span class="dim"># usuário</span></span><span class="sr">Usuário</span></label>
+        <input id="usuario" name="usuario" minlength="2" maxlength="40" pattern="[a-z0-9\-]+" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="maria-silva" required aria-describedby="usuario-dica">
+        <small class="dica" id="usuario-dica">minúsculas, números e hífen</small>
+
+        <label class="cmd" for="senha"><span aria-hidden="true"><span class="p">$</span>passwd <span class="dim"># senha</span></span><span class="sr">Senha</span></label>
+        <input id="senha" name="senha" type="password" minlength="8" autocomplete="new-password" placeholder="pelo menos 8 caracteres" required aria-describedby="senha-dica">
+        <small class="dica" id="senha-dica">pelo menos 8 caracteres</small>
+
+        <label class="cmd" for="confirmar"><span aria-hidden="true"><span class="p">$</span>passwd --repetir <span class="dim"># de novo</span></span><span class="sr">Repita a senha</span></label>
+        <input id="confirmar" name="confirmar" type="password" minlength="8" autocomplete="new-password" placeholder="a mesma senha" required>
+
+        <label class="cmd" for="convite"><span aria-hidden="true"><span class="p">$</span>convite <span class="dim"># código da equipe</span></span><span class="sr">Código de convite</span></label>
+        <input id="convite" name="convite" autocomplete="off" spellcheck="false" placeholder="código de convite" required>
+
+        <button class="btn" type="submit">Criar minha conta</button>
+        <p class="status" id="status" role="status" hidden></p>
+        <p class="troca">Já tem conta? <a class="link" href="/login">Entrar com usuário e senha</a></p>
       </div>
-      <div class="campo">
-        <label for="senha">Senha</label>
-        <input id="senha" name="senha" type="password" minlength="8" autocomplete="new-password" required aria-describedby="senha-dica">
-        <small id="senha-dica">Pelo menos 8 caracteres.</small>
-      </div>
-      <div class="campo">
-        <label for="confirmar">Repita a senha</label>
-        <input id="confirmar" name="confirmar" type="password" minlength="8" autocomplete="new-password" required>
-      </div>
-      <div class="campo">
-        <label for="convite">Código de convite</label>
-        <input id="convite" name="convite" autocomplete="off" spellcheck="false" required>
-      </div>
-      <button class="btn" type="submit">Criar minha conta</button>
-      <p class="status" id="status" role="status" hidden></p>
-      <p class="troca">Já tem conta? <a class="link" href="/login">Entrar com usuário e senha</a></p>
     </form>
   </main>
 

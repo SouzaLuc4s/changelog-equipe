@@ -10,42 +10,44 @@
   <link rel="icon" href="/favicon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..700&family=Figtree:wght@400..600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..700&family=Figtree:wght@400..600&family=DM+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/auth.css">
 </head>
 <body>
-  <section class="lado">
-    <a class="marca" href="/"><img src="/logo-chatx.png" alt="" width="62" height="28"> Changelog Devsky</a>
-    <div>
-      <h1>Cada mudança nos chatbots, com data e operação.</h1>
-      <p>Prompts, blocos, condições, integrações e código do ChatX, registrados por quem mexeu.</p>
-    </div>
-    <ul class="tipos" aria-label="Categorias">
-      <li><i style="--c:#fb7185"></i>Agente de IA</li>
-      <li><i style="--c:#60a5fa"></i>Conteúdo</li>
-      <li><i style="--c:#fb923c"></i>Ação</li>
-      <li><i style="--c:#facc15"></i>Condição</li>
-      <li><i style="--c:#34d399"></i>Integração</li>
-      <li><i style="--c:#22d3ee"></i>Código</li>
-    </ul>
-  </section>
+  <div class="fundo" aria-hidden="true"><img src="/fundo-login.svg" alt=""></div>
 
-  <main class="area">
-    <form method="post" action="/api/login">
-      <h2>Entrar</h2>
-      <p>Use o usuário e a senha que você cadastrou.</p>
-      <div class="campo">
-        <label for="usuario">Usuário</label>
-        <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+  <header class="barra">
+    <a class="marca" href="/"><img src="/logo-chatx.png" alt="" width="62" height="28"> Changelog Devsky</a>
+    <span class="barra__meta">Acesso restrito · equipe</span>
+  </header>
+
+  <main class="palco">
+    <section class="abertura">
+      <p class="rotulo">Acesso — registro de alterações</p>
+      <h1>Changelog<br><em>Devsky</em></h1>
+      <div class="abaixo">
+        <p class="sub">Cada mudança nos chatbots, com data e operação.</p>
+        <p class="texto">Prompts, blocos, condições, integrações e código do ChatX, registrados por quem mexeu. Entre para consultar o que já mudou e registrar o que você alterou.</p>
       </div>
-      <div class="campo">
-        <label for="senha">Senha</label>
-        <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+    </section>
+
+    <form class="terminal" method="post" action="/api/login">
+      <div class="terminal__barra" aria-hidden="true"><i></i><i></i><i></i>zsh — acesso@changelog</div>
+      <div class="terminal__corpo">
+        <h2><b>Entrar</b> · use o usuário e a senha que você cadastrou</h2>
+
+        <label class="cmd" for="usuario"><span aria-hidden="true"><span class="p">$</span>whoami <span class="dim"># usuário</span></span><span class="sr">Usuário</span></label>
+        <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="seu-usuario" required autofocus>
+
+        <label class="cmd" for="senha"><span aria-hidden="true"><span class="p">$</span>login --senha <span class="dim"># senha</span></span><span class="sr">Senha</span></label>
+        <input id="senha" name="senha" type="password" autocomplete="current-password" placeholder="••••••••" required>
+
+        <input type="hidden" name="volta" id="volta" value="/">
+        <button class="btn" type="submit">Entrar no changelog</button>
+        <p class="status" id="status" role="status" hidden></p>
+        <p class="saida" aria-hidden="true"><b>ok</b> · sessão de 12 horas · sair encerra em todos os aparelhos</p>
+        <p class="troca">Ainda sem conta? <a class="link" href="/cadastro">Criar conta com o código de convite</a></p>
       </div>
-      <input type="hidden" name="volta" id="volta" value="/">
-      <button class="btn" type="submit">Entrar no changelog</button>
-      <p class="status" id="status" role="status" hidden></p>
-      <p class="troca">Ainda sem conta? <a class="link" href="/cadastro">Criar conta com o código de convite</a></p>
     </form>
   </main>
 
@@ -53,7 +55,7 @@
     const q = new URLSearchParams(location.search)
     if (q.get('volta')) document.getElementById('volta').value = q.get('volta')
     const msgs = {
-      bloqueado: 'Muitas tentativas erradas. Espere 15 minutos e tente de novo.',
+      bloqueado: 'Muitas tentativas. Espere 15 minutos e tente de novo.',
       servidor: 'O servidor não respondeu. Tente de novo em instantes.'
     }
     if (q.get('erro')) {
