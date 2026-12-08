@@ -15,7 +15,7 @@ if (!url) {
   process.exit(1)
 }
 
-const sql = postgres(url, { ssl: 'require', max: 1 })
+const sql = postgres(url, { ssl: 'require', max: 1, onnotice: () => {} })
 await sql.unsafe(fs.readFileSync(path.join(raiz, 'scripts', 'criar-tabelas.sql'), 'utf8'))
 const tabelas = await sql`select table_name from information_schema.tables where table_schema = 'public' order by 1`
 console.log('Tabelas:', tabelas.map((t) => t.table_name).join(', '))

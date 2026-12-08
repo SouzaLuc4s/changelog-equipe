@@ -13,7 +13,8 @@ create table if not exists public.entradas (
   id             uuid primary key default gen_random_uuid(),
   membro         text not null references public.usuarios(usuario) on update cascade,
   data           date not null,
-  tipo           text not null check (tipo in ('prompt', 'bloco', 'funcao', 'condicional')),
+  tipo           text not null,   -- categoria (lib/tipos.js), validada na API
+  campo          text not null default '',
   operacao       text not null,
   chatbot        text not null default '',
   titulo         text not null,
@@ -23,6 +24,14 @@ create table if not exists public.entradas (
   editado_por    text
 );
 create index if not exists entradas_data_idx on public.entradas (data desc, criado_em desc);
+
+-- Migração dez/2026: categorias do ChatX (tipo = bloco, campo = o que foi alterado).
+alter table public.entradas add column if not exists campo text not null default '';
+alter table public.entradas drop constraint if exists entradas_tipo_check;
+update public.entradas set tipo = 'agente',   campo = 'prompt'  where tipo = 'prompt';
+update public.entradas set tipo = 'agente',   campo = 'funcoes' where tipo = 'funcao';
+update public.entradas set tipo = 'fluxo',    campo = 'blocos'  where tipo = 'bloco';
+update public.entradas set tipo = 'condicao', campo = 'regra'   where tipo = 'condicional';
 
 -- Freio para tentativa de senha: bloqueia o usuário por 15 min após 10 erros.
 create table if not exists public.tentativas_login (

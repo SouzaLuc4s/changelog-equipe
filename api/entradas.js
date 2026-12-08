@@ -6,7 +6,7 @@
 import MarkdownIt from 'markdown-it'
 import { sessaoDaRequisicao } from '../lib/auth.js'
 import { listarEntradas, criarEntrada, atualizarEntrada, excluirEntrada } from '../lib/db.js'
-import { TIPOS } from '../lib/tipos.js'
+import { CATEGORIAS, campoValido } from '../lib/tipos.js'
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
 
@@ -18,13 +18,15 @@ function validar(c) {
   const v = {
     data: String(c.data || '').trim(),
     tipo: String(c.tipo || '').trim(),
+    campo: String(c.campo || '').trim(),
     operacao: String(c.operacao || '').trim(),
     chatbot: String(c.chatbot || '').trim(),
     titulo: String(c.titulo || '').trim(),
     detalhes: String(c.detalhes || '')
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.data) || isNaN(Date.parse(v.data))) return [null, 'Data inválida.']
-  if (!TIPOS[v.tipo]) return [null, 'Escolha o tipo de alteração.']
+  if (!CATEGORIAS[v.tipo]) return [null, 'Escolha o tipo de bloco.']
+  if (!campoValido(v.tipo, v.campo)) return [null, 'Escolha o que foi alterado.']
   if (!v.operacao) return [null, 'Informe a operação.']
   if (!v.titulo) return [null, 'Informe o título.']
   if (v.operacao.length > 100 || v.chatbot.length > 100) return [null, 'Operação/chatbot com no máximo 100 caracteres.']
