@@ -132,14 +132,32 @@ alter table public.entradas add constraint entradas_origem_check check (origem i
 create index if not exists entradas_operacao_idx on public.entradas (operacao);
 create index if not exists entradas_membro_idx on public.entradas (membro);
 
--- Filtros da lista, iguais nas três funções abaixo. A busca procura o texto (sem
--- diferenciar maiúsculas) em título, chatbot, operação, ambiente e detalhes.
-create or replace function public.entrada_passa(e public.entradas, p_operacao text, p_membro text, p_de date, p_ate date, p_busca text)
+-- Versões antigas (antes dos filtros de ambiente e chatbot), trocadas pelas de baixo.
+drop function if exists public.listar_entradas(text, text, date, date, text, text, text, int, int);
+drop function if exists public.contar_entradas(text, text, date, date, text);
+drop function if exists public.entrada_passa(public.entradas, text, text, date, date, text);
+
+-- Chave de comparação de nomes: sem diferença de maiúsculas, acentos e espaços repetidos.
+-- "Bela Car", "bela  car" e "BELA CAR" têm a mesma chave.
+create or replace function public.chave_nome(p text)
+returns text
+language sql immutable
+set search_path = public
+as $$
+  select regexp_replace(btrim(translate(lower(coalesce(p, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')), '\s+', ' ', 'g');
+$$;
+
+-- Filtros da lista, iguais nas três funções abaixo. Operação, ambiente e chatbot comparam
+-- pela chave do nome. A busca procura o texto (sem diferenciar maiúsculas) em título,
+-- chatbot, operação, ambiente e detalhes.
+create or replace function public.entrada_passa(e public.entradas, p_operacao text, p_membro text, p_de date, p_ate date, p_busca text, p_ambiente text, p_chatbot text)
 returns boolean
 language sql immutable
 set search_path = public
 as $$
-  select (p_operacao is null or e.operacao = p_operacao)
+  select (p_operacao is null or public.chave_nome(e.operacao) = public.chave_nome(p_operacao))
+     and (p_ambiente is null or public.chave_nome(e.ambiente) = public.chave_nome(p_ambiente))
+     and (p_chatbot is null or public.chave_nome(e.chatbot) = public.chave_nome(p_chatbot))
      and (p_membro is null or e.membro = p_membro)
      and (p_de is null or e.data >= p_de)
      and (p_ate is null or e.data <= p_ate)
@@ -150,7 +168,7 @@ $$;
 create or replace function public.listar_entradas(
   p_operacao text default null, p_membro text default null, p_de date default null, p_ate date default null,
   p_busca text default null, p_tipo text default null, p_campo text default null,
-  p_limite int default 30, p_offset int default 0)
+  p_limite int default 30, p_offset int default 0, p_ambiente text default null, p_chatbot text default null)
 returns jsonb
 language sql stable
 set search_path = public
@@ -159,7 +177,7 @@ as $$
   from (
     select e.*, u.nome as nome_membro
     from public.entradas e left join public.usuarios u on u.usuario = e.membro
-    where public.entrada_passa(e, p_operacao, p_membro, p_de, p_ate, p_busca)
+    where public.entrada_passa(e, p_operacao, p_membro, p_de, p_ate, p_busca, p_ambiente, p_chatbot)
       and (p_tipo is null or e.tipo = p_tipo)
       and (p_campo is null or e.campo = p_campo)
     order by e.data desc, e.criado_em desc, e.id desc
@@ -169,7 +187,8 @@ $$;
 
 -- Quantas alterações há em cada bloco › campo com os filtros (para o menu lateral).
 create or replace function public.contar_entradas(
-  p_operacao text default null, p_membro text default null, p_de date default null, p_ate date default null, p_busca text default null)
+  p_operacao text default null, p_membro text default null, p_de date default null, p_ate date default null,
+  p_busca text default null, p_ambiente text default null, p_chatbot text default null)
 returns jsonb
 language sql stable
 set search_path = public
@@ -178,7 +197,7 @@ as $$
   from (
     select e.tipo, e.campo, count(*) as n
     from public.entradas e
-    where public.entrada_passa(e, p_operacao, p_membro, p_de, p_ate, p_busca)
+    where public.entrada_passa(e, p_operacao, p_membro, p_de, p_ate, p_busca, p_ambiente, p_chatbot)
     group by e.tipo, e.campo
   ) c;
 $$;
@@ -197,11 +216,37 @@ as $$
   );
 $$;
 
-revoke all on function public.entrada_passa(public.entradas, text, text, date, date, text) from public, anon, authenticated;
-revoke all on function public.listar_entradas(text, text, date, date, text, text, text, int, int) from public, anon, authenticated;
-revoke all on function public.contar_entradas(text, text, date, date, text) from public, anon, authenticated;
+-- Grafia já usada: ao salvar, um nome que só difere de um existente em maiúsculas, acentos
+-- ou espaços vira o existente (o mais usado, se houver mais de um). p_excluir = a alteração
+-- que está sendo editada, para que corrigir a grafia de um nome usado só nela funcione.
+create or replace function public.normalizar_nomes(p_operacao text, p_ambiente text, p_chatbot text, p_excluir uuid default null)
+returns jsonb
+language sql stable
+set search_path = public
+as $$
+  with outras as (select * from public.entradas where p_excluir is null or id <> p_excluir),
+  usados as (
+    select 'operacao' c, operacao v from outras union all
+    select 'ambiente', ambiente from outras union all
+    select 'chatbot', chatbot from outras
+  ),
+  pedidos as (select 'operacao' c, p_operacao v union all select 'ambiente', p_ambiente union all select 'chatbot', p_chatbot)
+  select jsonb_object_agg(p.c, coalesce(
+    (select u.v from usados u where u.c = p.c and u.v <> '' and public.chave_nome(u.v) = public.chave_nome(p.v)
+     group by u.v order by count(*) desc, u.v limit 1),
+    regexp_replace(btrim(coalesce(p.v, '')), '\s+', ' ', 'g')))
+  from pedidos p;
+$$;
+
+revoke all on function public.chave_nome(text) from public, anon, authenticated;
+revoke all on function public.entrada_passa(public.entradas, text, text, date, date, text, text, text) from public, anon, authenticated;
+revoke all on function public.listar_entradas(text, text, date, date, text, text, text, int, int, text, text) from public, anon, authenticated;
+revoke all on function public.contar_entradas(text, text, date, date, text, text, text) from public, anon, authenticated;
 revoke all on function public.facetas_entradas() from public, anon, authenticated;
-grant execute on function public.entrada_passa(public.entradas, text, text, date, date, text) to service_role;
-grant execute on function public.listar_entradas(text, text, date, date, text, text, text, int, int) to service_role;
-grant execute on function public.contar_entradas(text, text, date, date, text) to service_role;
+revoke all on function public.normalizar_nomes(text, text, text, uuid) from public, anon, authenticated;
+grant execute on function public.chave_nome(text) to service_role;
+grant execute on function public.entrada_passa(public.entradas, text, text, date, date, text, text, text) to service_role;
+grant execute on function public.listar_entradas(text, text, date, date, text, text, text, int, int, text, text) to service_role;
+grant execute on function public.contar_entradas(text, text, date, date, text, text, text) to service_role;
 grant execute on function public.facetas_entradas() to service_role;
+grant execute on function public.normalizar_nomes(text, text, text, uuid) to service_role;

@@ -8,7 +8,7 @@
 import { ipAddress } from '@vercel/functions'
 import { hashTokenClaude, tokenDaRequisicao } from '../lib/auth.js'
 import { json, erro, corpo } from '../lib/http.js'
-import { atualizarEntrada, buscarEntradas, consumirTentativa, criarEntrada, facetasEntradas, usuarioDoToken } from '../lib/db.js'
+import { atualizarEntrada, consumirTentativa, criarEntrada, facetasEntradas, listarPagina, normalizarNomes, usuarioDoToken } from '../lib/db.js'
 import { CATEGORIAS } from '../lib/tipos.js'
 import { validarEntrada } from '../lib/validar.js'
 
@@ -44,8 +44,8 @@ export function GET(request) {
     const q = new URL(request.url).searchParams
     if (q.get('historico')) {
       const texto = (k) => String(q.get(k) || '').trim().slice(0, 100)
-      const limite = Math.min(50, Math.max(1, Number(q.get('limite')) || 20))
-      const entradas = await buscarEntradas({ operacao: texto('operacao'), ambiente: texto('ambiente'), chatbot: texto('chatbot'), limite })
+      const limite = Math.min(50, Math.max(1, Math.floor(Number(q.get('limite'))) || 20))
+      const entradas = await listarPagina({ operacao: texto('operacao'), ambiente: texto('ambiente'), chatbot: texto('chatbot'), limite })
       return json({ entradas: entradas.map((e) => ({ ...e, url: endereco(request, e.id) })) })
     }
     const { ambientes, operacoes, chatbots } = await facetasEntradas()
@@ -58,7 +58,7 @@ export function POST(request) {
     const c = await corpo(request)
     const [v, msg] = validarEntrada({ ...c, data: c.data || hoje() })
     if (msg) return erro(msg)
-    const e = await criarEntrada({ ...v, membro: eu.u, origem: 'claude' })
+    const e = await criarEntrada({ ...(await normalizarNomes(v)), membro: eu.u, origem: 'claude' })
     return json({ entrada: e, url: endereco(request, e.id) }, 201)
   })
 }
@@ -69,7 +69,7 @@ export function PUT(request) {
     if (!ID_RE.test(id)) return erro('Alteração não encontrada.', 404)
     const [v, msg] = validarEntrada(await corpo(request))
     if (msg) return erro(msg)
-    const e = await atualizarEntrada(id, eu.u, { ...v, atualizado_em: new Date().toISOString(), editado_por: eu.u })
+    const e = await atualizarEntrada(id, eu.u, { ...(await normalizarNomes(v, id)), atualizado_em: new Date().toISOString(), editado_por: eu.u })
     if (e === 'outro') return erro('Só quem registrou a alteração pode editá-la.', 403)
     return e ? json({ entrada: e, url: endereco(request, e.id) }) : erro('Alteração não encontrada.', 404)
   })

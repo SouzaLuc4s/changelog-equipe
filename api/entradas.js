@@ -8,7 +8,7 @@
 //   DELETE ?id=      → exclui
 import MarkdownIt from 'markdown-it'
 import { json, erro, corpo, comSessao } from '../lib/http.js'
-import { listarPagina, contarEntradas, facetasEntradas, buscarEntrada, criarEntrada, atualizarEntrada, excluirEntrada } from '../lib/db.js'
+import { listarPagina, contarEntradas, facetasEntradas, buscarEntrada, criarEntrada, atualizarEntrada, excluirEntrada, normalizarNomes } from '../lib/db.js'
 import { validarEntrada as validar } from '../lib/validar.js'
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
@@ -30,7 +30,7 @@ export function GET(request) {
     }
     const texto = (k) => (q.get(k) || '').trim().slice(0, 200)
     const data = (k) => (DATA_RE.test(q.get(k) || '') ? q.get(k) : '')
-    const filtros = { operacao: texto('operacao'), membro: texto('membro'), de: data('de'), ate: data('ate'), busca: texto('busca') }
+    const filtros = { ambiente: texto('ambiente'), operacao: texto('operacao'), chatbot: texto('chatbot'), membro: texto('membro'), de: data('de'), ate: data('ate'), busca: texto('busca') }
     const limite = q.has('limite') ? Math.min(100, Math.max(0, Math.floor(Number(q.get('limite'))) || 0)) : 30
     const offset = Math.max(0, Math.floor(Number(q.get('offset'))) || 0)
     const [entradas, contagem, facetas] = await Promise.all([
@@ -46,7 +46,7 @@ export function POST(request) {
   return comSessao(request, async (eu) => {
     const [v, msg] = validar(await corpo(request))
     if (msg) return erro(msg)
-    return json({ entrada: comHtml(await criarEntrada({ ...v, membro: eu.u })) }, 201)
+    return json({ entrada: comHtml(await criarEntrada({ ...(await normalizarNomes(v)), membro: eu.u })) }, 201)
   })
 }
 
@@ -56,7 +56,7 @@ export function PUT(request) {
     if (!ID_RE.test(id)) return erro('Alteração não encontrada.', 404)
     const [v, msg] = validar(await corpo(request))
     if (msg) return erro(msg)
-    const e = await atualizarEntrada(id, eu.u, { ...v, atualizado_em: new Date().toISOString(), editado_por: eu.u })
+    const e = await atualizarEntrada(id, eu.u, { ...(await normalizarNomes(v, id)), atualizado_em: new Date().toISOString(), editado_por: eu.u })
     if (e === 'outro') return erro('Só quem registrou a alteração pode editá-la.', 403)
     return e ? json({ entrada: comHtml(e) }) : erro('Alteração não encontrada.', 404)
   })

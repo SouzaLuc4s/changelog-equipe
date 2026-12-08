@@ -74,7 +74,8 @@ A resposta traz:
 - `categorias`: cada **tipo** (bloco ou parte do fluxo) com os seus **campos** (o que foi alterado),
   e o `modelo` em Markdown dos Detalhes de cada campo;
 - `ambientes`, `operacoes`, `chatbots`: os nomes já usados. Reaproveite o nome igual, com a mesma
-  grafia, em vez de inventar uma variação.
+  grafia, em vez de inventar uma variação. Se você mandar "bela car" e já existir "Bela Car", a API
+  grava "Bela Car" (ela ignora maiúsculas, acentos e espaços); mostre ao usuário a grafia do catálogo.
 
 ## 3. Consultar o histórico (antes de mexer num chatbot)
 
@@ -82,7 +83,7 @@ A resposta traz:
 T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; curl -sS -G -H "Authorization: Bearer $T" "https://changelog-equipe.vercel.app/api/claude" --data-urlencode "historico=1" --data-urlencode "operacao=Bela Car" --data-urlencode "chatbot=SDR vendas" --data-urlencode "limite=20"
 ```
 
-Filtros opcionais: `operacao`, `ambiente`, `chatbot` (nome exato, sem diferenciar maiúsculas) e
+Filtros opcionais: `operacao`, `ambiente`, `chatbot` (nome completo, sem diferenciar maiúsculas, acentos e espaços) e
 `limite` (1 a 50). Resuma para o usuário o que já foi mudado e por quem, com os links `url`.
 
 ## 4. Conferir se o registro está completo

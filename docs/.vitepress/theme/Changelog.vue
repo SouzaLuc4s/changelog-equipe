@@ -77,7 +77,9 @@ function alternarCategoria(tipo) {
 }
 
 // ---- filtros ----
+const fAmbiente = ref('')
 const operacao = ref('')
+const fChatbot = ref('')
 const membro = ref('')
 const de = ref('')
 const ate = ref('')
@@ -122,7 +124,7 @@ const carregandoMais = ref(false)
 
 function parametros(extra) {
   const q = new URLSearchParams()
-  const f = { operacao: operacao.value, membro: membro.value, de: de.value, ate: ate.value, busca: busca.value.trim(), tipo: sel.value.tipo, campo: sel.value.campo, ...extra }
+  const f = { ambiente: fAmbiente.value, operacao: operacao.value, chatbot: fChatbot.value, membro: membro.value, de: de.value, ate: ate.value, busca: busca.value.trim(), tipo: sel.value.tipo, campo: sel.value.campo, ...extra }
   for (const [k, v] of Object.entries(f)) if (v !== '' && v != null) q.set(k, v)
   return q
 }
@@ -363,7 +365,7 @@ const visiveis = computed(() => entradas.value)
 
 // Filtros: o banco filtra; a busca espera a pessoa parar de digitar.
 let tempoBusca
-watch([operacao, membro, de, ate], () => { if (!registro.value && !conexao.value) carregar() })
+watch([fAmbiente, operacao, fChatbot, membro, de, ate], () => { if (!registro.value && !conexao.value) carregar() })
 watch(busca, () => {
   clearTimeout(tempoBusca)
   tempoBusca = setTimeout(() => { if (!registro.value && !conexao.value) carregar() }, 350)
@@ -385,9 +387,9 @@ const caminho = computed(() => {
   return sel.value.campo ? { titulo: c.campos[sel.value.campo].rotulo, acima: c.rotulo } : { titulo: c.rotulo, acima: 'Changelog dos chatbots' }
 })
 
-const temFiltro = computed(() => operacao.value || membro.value || de.value || ate.value || busca.value)
+const temFiltro = computed(() => fAmbiente.value || operacao.value || fChatbot.value || membro.value || de.value || ate.value || busca.value)
 function limpar() {
-  operacao.value = membro.value = de.value = ate.value = busca.value = ''
+  fAmbiente.value = operacao.value = fChatbot.value = membro.value = de.value = ate.value = busca.value = ''
 }
 
 function alternar(id) {
@@ -687,10 +689,24 @@ function sair() {
 
         <section class="filtros" aria-label="Filtrar alterações anteriores">
           <label class="campo">
+            <span>Ambiente</span>
+            <select v-model="fAmbiente">
+              <option value="">Todos</option>
+              <option v-for="a in ambientes" :key="a" :value="a">{{ a }}</option>
+            </select>
+          </label>
+          <label class="campo">
             <span>Operação</span>
             <select v-model="operacao">
               <option value="">Todas</option>
               <option v-for="o in operacoes" :key="o" :value="o">{{ o }}</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Chatbot</span>
+            <select v-model="fChatbot">
+              <option value="">Todos</option>
+              <option v-for="c in chatbots" :key="c" :value="c">{{ c }}</option>
             </select>
           </label>
           <label class="campo">
@@ -702,7 +718,7 @@ function sair() {
           </label>
           <label class="campo"><span>De</span><input v-model="de" type="date" /></label>
           <label class="campo"><span>Até</span><input v-model="ate" type="date" /></label>
-          <label class="campo filtros__busca"><span>Buscar</span><input v-model="busca" type="search" placeholder="Título, chatbot ou texto" /></label>
+          <label class="campo filtros__busca" :class="{ 'filtros__busca--curta': temFiltro }"><span>Buscar</span><input v-model="busca" type="search" placeholder="Título, chatbot ou texto" /></label>
           <button v-if="temFiltro" class="btn btn--secondary" type="button" @click="limpar">Limpar filtros</button>
         </section>
 
@@ -940,9 +956,10 @@ function sair() {
 
 /* ---------- filtros ---------- */
 .filtros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: end; margin-bottom: var(--s-7); }
-.filtros__busca { grid-column: 1 / -2; }
+.filtros__busca { grid-column: 3 / -1; }
+.filtros__busca--curta { grid-column: 3 / 4; }
 .filtros .btn { align-self: end; }
-@media (max-width: 1180px) { .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } .filtros__busca { grid-column: 1 / -1; } }
+@media (max-width: 1180px) { .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } .filtros__busca, .filtros__busca--curta { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .filtros { grid-template-columns: 1fr; gap: var(--s-3); } .filtros .btn { width: 100%; } }
 
 .aviso { color: var(--p-muted); padding: var(--s-7) 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--s-4); }
