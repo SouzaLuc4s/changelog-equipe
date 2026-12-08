@@ -10,6 +10,8 @@ const falha = ref('')
 // ---- menu lateral (ocultável pelo botão de três barrinhas) ----
 const movel = ref(false)
 const menuAberto = ref(true)
+// Até o estado do menu ser lido, nada desliza: evita o menu abrir e fechar sozinho ao carregar.
+const pronto = ref(false)
 const CHAVE_MENU = 'cl-menu-aberto'
 let mq
 
@@ -97,6 +99,7 @@ async function carregar() {
 onMounted(() => {
   mq = window.matchMedia('(max-width: 960px)')
   ajustarTela()
+  requestAnimationFrame(() => requestAnimationFrame(() => { pronto.value = true }))
   mq.addEventListener('change', ajustarTela)
   window.addEventListener('keydown', teclaEsc)
   carregar()
@@ -262,7 +265,7 @@ function sair() {
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--menu': menuAberto, 'app--movel': movel }">
+  <div class="app" :class="{ 'app--menu': menuAberto, 'app--movel': movel, 'app--pronto': pronto }">
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
     <!-- ===== barra do topo ===== -->
@@ -476,6 +479,12 @@ function sair() {
   --m-close: 120ms;
 }
 .app--menu .lateral { transform: none; visibility: visible; transition: transform var(--m-panel) var(--ease), visibility 0s; }
+.app:not(.app--pronto) .lateral, .app:not(.app--pronto) .principal { transition: none; }
+@media (max-width: 960px) {
+  /* antes de o script rodar, a tela estreita já mostra o menu fechado */
+  .app:not(.app--pronto) .lateral { transform: translateX(-100%); visibility: hidden; }
+  .app:not(.app--pronto) .principal { padding-left: 0; }
+}
 .lateral__lista { flex: 1; overflow-y: auto; padding: var(--s-4) var(--s-3); overscroll-behavior: contain; }
 .lateral__pe { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line); }
 .lateral__eu { font-size: var(--t-small); color: var(--p-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

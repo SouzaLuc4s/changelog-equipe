@@ -1,7 +1,7 @@
 /* Telas de entrada e cadastro: mesmo sistema do app (tema.css). */
 :root {
   --p-bg: #0a0d14; --p-surface: #131824; --p-ink: #e9edf3; --p-muted: #8891a1;
-  --p-action: #5ab9fc; --p-action-ink: #0a0d14; --p-danger: #ff9b9b;
+  --p-accent: #7367f0; --p-action: #6457e6; --p-action-ink: #ffffff; --p-link: #a199f8; --p-danger: #ff9b9b;
   --line: color-mix(in srgb, var(--p-ink) 13%, transparent);
   --line-strong: color-mix(in srgb, var(--p-ink) 26%, transparent);
   --tint: color-mix(in srgb, var(--p-ink) 6%, transparent);
@@ -57,7 +57,7 @@ form > p { margin: -8px 0 0; color: var(--p-muted); }
   transition: transform 120ms var(--ease), background-color 120ms var(--ease);
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--p-action) 86%, var(--p-ink)); transition-duration: 150ms; }
+  .btn:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--p-action) 88%, #000); transition-duration: 150ms; }
 }
 .btn:active { transform: translateY(1px) scale(.985); transition-duration: 90ms; }
 
@@ -65,7 +65,7 @@ form > p { margin: -8px 0 0; color: var(--p-muted); }
 .status[hidden] { display: none; }
 .troca { margin: 4px 0 0; font-size: 15px; color: var(--p-muted); }
 .link {
-  color: var(--p-action); font-weight: 500; text-decoration: none;
+  color: var(--p-link); font-weight: 500; text-decoration: none;
   background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat,
               linear-gradient(color-mix(in srgb, currentColor 30%, transparent), color-mix(in srgb, currentColor 30%, transparent)) 0 100% / 100% 1px no-repeat;
   transition: background-size 120ms var(--ease);

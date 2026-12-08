@@ -2,7 +2,7 @@
    Um só sistema: um par de botões, um raio, um cartão, uma linha, um anel de foco. */
 :root {
   --p-bg: #0a0d14; --p-surface: #131824; --p-ink: #e9edf3; --p-muted: #8891a1;
-  --p-accent: #5ab9fc; --p-action: #5ab9fc; --p-action-ink: #0a0d14;
+  --p-accent: #7367f0; --p-action: #6457e6; --p-action-ink: #ffffff; --p-link: #a199f8;
   --p-danger: #ff9b9b;
   --line: color-mix(in srgb, var(--p-ink) 13%, transparent);
   --line-strong: color-mix(in srgb, var(--p-ink) 26%, transparent);
@@ -57,7 +57,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .btn--secondary { border: 1px solid var(--line-strong); color: var(--p-ink); }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover { transform: translateY(-1px); transition-duration: var(--m-in); }
-  .btn--primary:hover { background: color-mix(in srgb, var(--p-action) 86%, var(--p-ink)); }
+  .btn--primary:hover { background: color-mix(in srgb, var(--p-action) 88%, #000); }
   .btn--secondary:hover { background: var(--tint); border-color: color-mix(in srgb, var(--p-ink) 42%, transparent); }
 }
 .btn:active { transform: translateY(1px) scale(.985); transition-duration: var(--m-press); }
@@ -65,7 +65,7 @@ input, select, textarea { font: inherit; color: inherit; }
 
 /* ---- link de texto ---- */
 .link {
-  color: var(--p-action); font-weight: 500; text-decoration: none;
+  color: var(--p-link); font-weight: 500; text-decoration: none;
   background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat,
               linear-gradient(color-mix(in srgb, currentColor 30%, transparent), color-mix(in srgb, currentColor 30%, transparent)) 0 100% / 100% 1px no-repeat;
   transition: background-size var(--m-out) var(--ease);
@@ -100,7 +100,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .md p, .md ul, .md ol { margin: var(--s-2) 0; }
 .md ul, .md ol { padding-left: var(--s-5); }
 .md li + li { margin-top: var(--s-1); }
-.md a { color: var(--p-action); }
+.md a { color: var(--p-link); }
 .md code { font: 14px var(--font-mono); background: var(--tint); border-radius: var(--r-sm); padding: 1px 6px; }
 .md pre { background: var(--p-bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-4); overflow-x: auto; margin: var(--s-3) 0; }
 .md pre code { background: none; padding: 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
