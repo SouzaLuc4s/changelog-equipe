@@ -13,43 +13,59 @@ API: `https://changelog-equipe.vercel.app/api/claude`
 
 ## Regras
 
-1. **O token é segredo.** Ele fica na variável de ambiente `CHANGELOG_DEVSKY_TOKEN`. Use sempre a
-   variável no comando (`$CHANGELOG_DEVSKY_TOKEN` no Bash, `$env:CHANGELOG_DEVSKY_TOKEN` no
-   PowerShell). Nunca mostre, imprima, copie ou grave o valor, e nunca peça para o usuário colar o
-   token no chat.
+1. **O token é segredo.** Ele fica na variável de ambiente `CHANGELOG_DEVSKY_TOKEN`. Pegue-o sempre
+   com a **linha do token** (abaixo), dentro do próprio comando. Nunca mostre, imprima, copie ou
+   grave o valor, e nunca peça para o usuário colar o token no chat.
 2. **Nada é enviado sem o "ok" do usuário** para aquele rascunho. Se ele pedir mudanças, mostre o
    rascunho novo e peça o "ok" de novo.
-3. **Nunca coloque credenciais nos Detalhes:** senhas, tokens, chaves de API e cabeçalhos de
+3. **Registro completo ou nenhum.** Antes de montar o rascunho, confira se você tem os fatos do
+   campo (veja "O que cada registro precisa"). Faltando algum, **pergunte primeiro**, listando o que
+   falta. Nunca invente valores nem preencha com "não informado" por conta própria.
+4. **Nunca coloque credenciais nos Detalhes:** senhas, tokens, chaves de API e cabeçalhos de
    autenticação viram `(credencial omitida)`.
-4. Registre só o que de fato foi feito e conferido. O que não foi testado fica escrito como não
+5. Registre só o que de fato foi feito e conferido. O que não foi testado fica escrito como não
    testado.
-5. Esta API não exclui. Para excluir, o usuário usa o site.
+6. Esta API não exclui. Para excluir, o usuário usa o site.
 
-## 1. Conferir o token
+## A linha do token
+
+Cada comando roda num shell novo, então **todo comando começa com a linha do token**. Ela usa a
+variável da sessão e, no Windows, se a sessão foi aberta antes da instalação (o Claude não foi
+reaberto), lê a mesma variável direto do usuário do Windows. O valor nunca aparece na tela.
 
 Bash (Git Bash, macOS, Linux):
 
 ```bash
-[ -n "$CHANGELOG_DEVSKY_TOKEN" ] && echo "token ok" || echo "token ausente"
+T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"
 ```
 
 PowerShell:
 
 ```powershell
-if ($env:CHANGELOG_DEVSKY_TOKEN) { 'token ok' } else { 'token ausente' }
+$T = $env:CHANGELOG_DEVSKY_TOKEN; if (-not $T) { $T = [Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN', 'User') }
 ```
 
-Se faltar, diga ao usuário: abrir https://changelog-equipe.vercel.app/claude, gerar um token,
-rodar o comando que a página mostra e reabrir o Claude. Pare aí.
+Nos comandos abaixo, o cabeçalho é `-H "Authorization: Bearer $T"`. No PowerShell, troque também
+`curl` por `curl.exe` e `\n` por `` `n ``.
+
+## 1. Conferir o token
+
+```bash
+T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; [ -n "$T" ] && echo "token ok" || echo "token ausente"
+```
+
+```powershell
+$T = $env:CHANGELOG_DEVSKY_TOKEN; if (-not $T) { $T = [Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN', 'User') }; if ($T) { 'token ok' } else { 'token ausente' }
+```
+
+Se faltar, diga ao usuário: abrir https://changelog-equipe.vercel.app/claude, gerar um token e
+rodar o comando que a página mostra. Pare aí.
 
 ## 2. Ler o catálogo
 
 ```bash
-curl -sS -w "\nHTTP %{http_code}\n" -H "Authorization: Bearer $CHANGELOG_DEVSKY_TOKEN" "https://changelog-equipe.vercel.app/api/claude"
+T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; curl -sS -w "\nHTTP %{http_code}\n" -H "Authorization: Bearer $T" "https://changelog-equipe.vercel.app/api/claude"
 ```
-
-No PowerShell, troque `curl` por `curl.exe`, `$CHANGELOG_DEVSKY_TOKEN` por
-`$env:CHANGELOG_DEVSKY_TOKEN` e `\n` por `` `n ``.
 
 A resposta traz:
 
@@ -63,13 +79,45 @@ A resposta traz:
 ## 3. Consultar o histórico (antes de mexer num chatbot)
 
 ```bash
-curl -sS -G -H "Authorization: Bearer $CHANGELOG_DEVSKY_TOKEN" "https://changelog-equipe.vercel.app/api/claude" --data-urlencode "historico=1" --data-urlencode "operacao=Bela Car" --data-urlencode "chatbot=SDR vendas" --data-urlencode "limite=20"
+T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; curl -sS -G -H "Authorization: Bearer $T" "https://changelog-equipe.vercel.app/api/claude" --data-urlencode "historico=1" --data-urlencode "operacao=Bela Car" --data-urlencode "chatbot=SDR vendas" --data-urlencode "limite=20"
 ```
 
 Filtros opcionais: `operacao`, `ambiente`, `chatbot` (nome exato, sem diferenciar maiúsculas) e
 `limite` (1 a 50). Resuma para o usuário o que já foi mudado e por quem, com os links `url`.
 
-## 4. Montar o rascunho
+## 4. Conferir se o registro está completo
+
+Antes de qualquer rascunho, junte da conversa os fatos abaixo. **Se faltar algum, pare e pergunte**
+numa única mensagem, listando só o que falta, com um exemplo do que você espera. Exemplo:
+
+> Para registrar, falta:
+> - qual parâmetro do agente você mudou (ex.: tempo de espera, número de interações);
+> - o valor de antes e o de depois.
+
+O que cada registro precisa:
+
+| Sempre | |
+| --- | --- |
+| Ambiente e operação | Obrigatórios na API |
+| Chatbot | Pergunte se a conversa não disser; o usuário pode responder que não se aplica |
+| O que mudou, **antes e depois** | O texto, a regra, o valor ou a configuração de antes e a de depois |
+| Motivo | O problema relatado ou o objetivo da mudança |
+| Teste | Como foi conferido, ou que não foi testado |
+
+| Campo do catálogo | O "antes e depois" é |
+| --- | --- |
+| Prompt, texto, mensagem de falha, body | O trecho do texto antes e o trecho depois (só a parte que mudou, se for longo) |
+| Parâmetros, configurações, transferência, cabeçalhos, endpoint | O nome de cada item, o valor antigo e o novo |
+| Regra ou grupo de condição | Campo, operador, valor e destino, antes e depois |
+| Lista ou botões | As opções antes e depois |
+| Função de agente, mapeamento, saídas | O nome de cada item e se foi criado, alterado ou removido, com o que mudou |
+| Script | O trecho alterado e o que o script passou a fazer |
+| Blocos, ligações, campos | Os nomes dos blocos ou campos, e de onde para onde mudou a ligação |
+
+Só use "não informado" num item se o **usuário** disser que não sabe ou não lembra. Nesse caso,
+escreva "não informado pelo usuário" e avise no rascunho que o registro ficou incompleto.
+
+## 5. Montar o rascunho
 
 Um registro por mudança: se a conversa mexeu em duas coisas diferentes (por exemplo, o prompt de um
 agente e uma condição), proponha dois registros.
@@ -85,11 +133,9 @@ agente e uma condição), proponha dois registros.
 | `titulo` | uma linha que diz o que mudou e por quê (até 200 caracteres) |
 | `detalhes` | o `modelo` do campo preenchido com o que aconteceu: onde, antes, depois e motivo |
 
-Nos Detalhes, siga o modelo do campo e preencha com dados reais da conversa: nomes de blocos e
-campos, o texto ou a regra antes e depois, o motivo e como foi testado. Apague as linhas do modelo
-que não se aplicam em vez de deixá-las vazias.
-
-Se ambiente ou operação não estiverem claros na conversa, pergunte. Não chute.
+Nos Detalhes, siga o modelo do campo e preencha com os fatos do passo 4: nomes de blocos e campos,
+antes e depois, motivo e como foi testado. Apague as linhas do modelo que não se aplicam em vez de
+deixá-las vazias.
 
 Mostre o rascunho assim e pergunte "Posso registrar no changelog?":
 
@@ -99,7 +145,7 @@ Mostre o rascunho assim e pergunte "Posso registrar no changelog?":
 > **Título:** …
 > **Detalhes:** (o Markdown completo)
 
-## 5. Enviar (só depois do "ok")
+## 6. Enviar (só depois do "ok")
 
 1. Grave o JSON num arquivo temporário com a ferramenta de escrita de arquivo (UTF-8), por exemplo
    `changelog-rascunho.json` na pasta temporária da sessão:
@@ -111,7 +157,7 @@ Mostre o rascunho assim e pergunte "Posso registrar no changelog?":
 2. Envie o arquivo (troque o caminho):
 
    ```bash
-   curl -sS -w "\nHTTP %{http_code}\n" -X POST -H "Authorization: Bearer $CHANGELOG_DEVSKY_TOKEN" -H "Content-Type: application/json; charset=utf-8" --data-binary @"/caminho/changelog-rascunho.json" "https://changelog-equipe.vercel.app/api/claude"
+   T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; curl -sS -w "\nHTTP %{http_code}\n" -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json; charset=utf-8" --data-binary @"/caminho/changelog-rascunho.json" "https://changelog-equipe.vercel.app/api/claude"
    ```
 
 3. `HTTP 201`: mostre ao usuário o link `url` da resposta. Apague o arquivo temporário.
@@ -132,5 +178,5 @@ Só os registros do dono do token. Use `PUT` com o `id` do registro e **todos** 
 completo, não só o que mudou), com o mesmo cuidado de rascunho e "ok":
 
 ```bash
-curl -sS -w "\nHTTP %{http_code}\n" -X PUT -H "Authorization: Bearer $CHANGELOG_DEVSKY_TOKEN" -H "Content-Type: application/json; charset=utf-8" --data-binary @"/caminho/changelog-rascunho.json" "https://changelog-equipe.vercel.app/api/claude?id=ID_DO_REGISTRO"
+T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; curl -sS -w "\nHTTP %{http_code}\n" -X PUT -H "Authorization: Bearer $T" -H "Content-Type: application/json; charset=utf-8" --data-binary @"/caminho/changelog-rascunho.json" "https://changelog-equipe.vercel.app/api/claude?id=ID_DO_REGISTRO"
 ```
