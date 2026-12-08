@@ -380,7 +380,12 @@ function sair() {
           </div>
         </form>
 
-        <section class="filtros" aria-label="Filtros">
+        <header class="historico">
+          <h2 class="historico__titulo">Alterações anteriores</h2>
+          <p class="historico__texto">Consulte o que a equipe já mudou antes de mexer num chatbot. Os filtros só escolhem o que aparece na lista; para registrar uma mudança, use <strong>Registrar alteração</strong>.</p>
+        </header>
+
+        <section class="filtros" aria-label="Filtrar alterações anteriores">
           <label class="campo">
             <span>Operação</span>
             <select v-model="operacao">
@@ -413,7 +418,7 @@ function sair() {
         <p v-else-if="!porData.length" class="aviso">Nenhuma alteração nesta categoria com esses filtros.</p>
 
         <section v-for="g in porData" :key="g.data" class="dia">
-          <h2 class="dia__data">{{ dataBR(g.data) }}</h2>
+          <h3 class="dia__data">{{ dataBR(g.data) }}</h3>
           <article v-for="e in g.itens" :key="e.id" class="cartao" :class="{ aberto: abertos.has(e.id) }" :style="{ '--cor': CATEGORIAS[e.tipo]?.cor }">
             <button class="cartao__cab" type="button" :aria-expanded="abertos.has(e.id)" @click="alternar(e.id)">
               <span class="cartao__tipo"><i class="ponto" /> {{ CATEGORIAS[e.tipo]?.rotulo || e.tipo }} <span class="sep">›</span> {{ rotuloCampo(e) }}</span>
@@ -565,6 +570,12 @@ function sair() {
   .form__acoes { flex-direction: column-reverse; }
   .form__acoes .btn { width: 100%; }
 }
+
+/* ---------- alterações anteriores (consulta) ---------- */
+.historico { padding-top: var(--s-6); border-top: 1px solid var(--line); margin-bottom: var(--s-5); }
+.historico__titulo { font-size: 24px; line-height: 1.2; }
+.historico__texto { margin: var(--s-2) 0 0; max-width: 62ch; font-size: var(--t-small); color: var(--p-muted); }
+.historico__texto strong { color: var(--p-ink); font-weight: 500; }
 
 /* ---------- filtros ---------- */
 .filtros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: end; margin-bottom: var(--s-7); }
