@@ -1,6 +1,6 @@
 import { ipAddress } from '@vercel/functions'
-import { conferirSenha, criarToken, cookieSessao, destinoSeguro, hashSenha, vemDoSite, recusado } from '../lib/auth.js'
-import { buscarUsuario, consumirTentativa, liberarTentativas } from '../lib/db.js'
+import { conferirSenha, criarToken, cookieSessao, destinoSeguro, hashSenha, precisaRegravar, vemDoSite, recusado } from '../lib/auth.js'
+import { buscarUsuario, consumirTentativa, liberarTentativas, regravarSenha } from '../lib/db.js'
 import { USUARIO_RE } from '../lib/tipos.js'
 
 // Limites (janela fixa):
@@ -57,6 +57,14 @@ export async function POST(request) {
     }
 
     await liberarTentativas([`login:u:${usuario}:ip:${ip}`, `login:u:${usuario}`])
+    // Hash com iterações antigas: regrava com o padrão atual (se falhar, o login segue).
+    if (precisaRegravar(cadastro.senha_hash)) {
+      try {
+        await regravarSenha(cadastro.usuario, await hashSenha(senha))
+      } catch (e) {
+        console.error('login: regravar senha:', e)
+      }
+    }
     const token = await criarToken({ u: cadastro.usuario, nome: cadastro.nome, v: cadastro.sessao || 0 }, process.env.AUTH_SECRET)
     return redirecionar(volta, cookieSessao(token))
   } catch (e) {

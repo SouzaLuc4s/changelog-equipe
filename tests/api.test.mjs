@@ -132,5 +132,38 @@ await conf('11º token recusado', tokens.POST(req('/api/tokens', { metodo: 'POST
 db.limites = {}
 for (let i = 0; i < 120; i++) await claude.GET(req('/api/claude', { h: B(gm.token) }))
 await conf('limite por IP', claude.GET(req('/api/claude', { h: B(gm.token) })), 429)
+
+// ---- administrador vem do banco, não do nome ----
+const uLucas = db.usuarios.find((u) => u.usuario === 'lucas'), uMaria = db.usuarios.find((u) => u.usuario === 'maria')
+uLucas.admin = false
+await conf('lucas sem a coluna admin não exclui', entradas.DELETE(req('/api/entradas?id=22222222-2222-4222-8222-222222222222', { metodo: 'DELETE', h: { cookie: cL, ...site } })), 403)
+uMaria.admin = true
+await conf('maria com a coluna admin vê a Lixeira', entradas.GET(req('/api/entradas?lixeira=1', { h: { cookie: cM } })), 200)
+uLucas.admin = true; uMaria.admin = false
+
+// ---- login regrava hash de iterações antigas ----
+const login = await import(R + 'api/login.js')
+const b64 = (b) => Buffer.from(b).toString('base64url')
+const hashAntigo = async (senha, it) => {
+  const sal = crypto.getRandomValues(new Uint8Array(16))
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits'])
+  return `pbkdf2$${it}$${b64(sal)}$${b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: it }, k, 256))}`
+}
+uMaria.senha_hash = await hashAntigo('senha-da-maria', 210000)
+db.limites = {}
+const entrar = (senha) => login.POST(new Request(base + '/api/login', { method: 'POST', headers: { 'x-real-ip': '9.9.9.9', ...site }, body: new URLSearchParams({ usuario: 'maria', senha, volta: '/' }) }))
+const r1 = await entrar('senha-da-maria')
+const ok1 = r1.status === 303 && (r1.headers.get('set-cookie') || '').startsWith('cl_sessao=') && uMaria.senha_hash.startsWith('pbkdf2$600000$')
+if (!ok1) falhas++
+console.log(ok1 ? 'ok  ' : 'FALHA', 'login com hash antigo entra e regrava com 600 mil', r1.status)
+const r2 = await entrar('senha-da-maria')
+const ok2 = r2.status === 303 && (r2.headers.get('set-cookie') || '').startsWith('cl_sessao=')
+if (!ok2) falhas++
+console.log(ok2 ? 'ok  ' : 'FALHA', 'login com o hash novo', r2.status)
+const r3 = await entrar('errada')
+const ok3 = r3.status === 303 && !r3.headers.get('set-cookie') && r3.headers.get('location').includes('erro=1')
+if (!ok3) falhas++
+console.log(ok3 ? 'ok  ' : 'FALHA', 'senha errada não entra', r3.status)
+
 console.log(falhas ? `${falhas} FALHA(S)` : 'tudo certo')
 process.exitCode = falhas ? 1 : 0

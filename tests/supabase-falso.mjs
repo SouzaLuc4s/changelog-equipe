@@ -1,7 +1,7 @@
 // Supabase falso em memória, só o que lib/db.js usa (tests/api.test.mjs troca o pacote por este).
 // As funções do banco (rpc) imitam as de scripts/criar-tabelas.sql.
 export const db = {
-  usuarios: [{ usuario: 'lucas', nome: 'Lucas', sessao: 0 }, { usuario: 'maria', nome: 'Maria', sessao: 0 }],
+  usuarios: [{ usuario: 'lucas', nome: 'Lucas', sessao: 0, admin: true }, { usuario: 'maria', nome: 'Maria', sessao: 0, admin: false }],
   entradas: [{ id: '22222222-2222-4222-8222-222222222222', membro: 'maria', data: '2026-12-01', tipo: 'agente', campo: 'prompt', operacao: 'Bela Car', ambiente: 'genesistelecom', chatbot: 'SDR', titulo: 'De Maria', detalhes: '', criado_em: '2026-12-01T10:00:00Z', atualizado_em: '2026-12-01T10:00:00Z', editado_por: null }],
   tokens_claude: [],
   limites: {}
@@ -29,7 +29,7 @@ export function createClient() {
     },
     from(t) {
       const filtros = []; let modo = 'select', dados, opts = {}, lim
-      const acha = () => db[t].filter((r) => filtros.every((f) => f(r)))
+      const acha = () => (Array.isArray(db[t]) ? db[t] : []).filter((r) => filtros.every((f) => f(r)))
       const roda = () => {
         if (modo === 'insert') {
           const r = { id: uuid(), origem: 'site', criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString(), usado_em: null, editado_por: null, excluido_em: null, ...dados }

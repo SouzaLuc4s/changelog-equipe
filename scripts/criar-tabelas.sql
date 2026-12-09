@@ -256,3 +256,14 @@ grant execute on function public.listar_entradas(text, text, date, date, text, t
 grant execute on function public.contar_entradas(text, text, date, date, text, text, text) to service_role;
 grant execute on function public.facetas_entradas() to service_role;
 grant execute on function public.normalizar_nomes(text, text, text, uuid) to service_role;
+
+-- Administrador (dez/2026): quem exclui alterações, de qualquer pessoa, e mexe na Lixeira.
+-- Fica no banco, não no nome do usuário: uma conta nova com o mesmo nome não herda a permissão.
+-- "lucas" vira administrador só na criação da coluna; depois, a coluna é a única fonte.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'usuarios' and column_name = 'admin') then
+    alter table public.usuarios add column admin boolean not null default false;
+    update public.usuarios set admin = true where usuario = 'lucas';
+  end if;
+end $$;

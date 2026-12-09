@@ -43,7 +43,7 @@ Para apagar um usuário ou trocar a senha de alguém, use o Table Editor do Supa
 | `CODIGO_CONVITE` | Código exigido no cadastro |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `POSTGRES_*`… | Criadas pela integração do Supabase |
 
-Só o administrador exclui (lista `PODEM_EXCLUIR` em `lib/auth.js`, hoje o usuário `lucas`), e pode
+Só o administrador exclui (coluna `admin` da tabela `usuarios` no Supabase, hoje o usuário `lucas`), e pode
 excluir a alteração de qualquer pessoa. Excluir manda para a **Lixeira** (link no menu lateral,
 só para ele): a alteração some da lista, dos filtros e do Claude, e pode ser restaurada ou
 apagada de vez por 30 dias. Depois disso ela é apagada sozinha. Os demais registram e editam só
