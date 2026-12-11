@@ -1,6 +1,6 @@
 ---
 name: changelog-devsky
-description: Registra no Changelog Devsky (changelog-equipe.vercel.app) as alterações feitas em chatbots do ChatX e consulta o histórico da equipe. Use SEMPRE que terminar de criar, alterar ou corrigir algo num chatbot do ChatX nesta conversa (prompt ou função de agente, texto, pergunta, lista, ação, transferência, condição, integração, código, ligações, campos), quando o usuário pedir para "registrar no changelog", "lançar a alteração" ou "anotar o que mudou", e antes de mexer num chatbot, para ver o que a equipe já mudou nele.
+description: Registra no Changelog Devsky (changelog-equipe.vercel.app) as alterações feitas em chatbots do ChatX e consulta o histórico da equipe. Use SEMPRE que terminar de criar, alterar ou corrigir algo num chatbot do ChatX nesta conversa (prompt ou função de agente, texto, pergunta, lista, ação, transferência, condição, integração, código, ligações, campos), quando o usuário pedir para "registrar no changelog", "lançar a alteração" ou "anotar o que mudou", e antes de tratar um erro ou mexer num chatbot, para ver o que a equipe já mudou nele e avisar sobre conflitos.
 ---
 
 # Changelog Devsky
@@ -80,14 +80,39 @@ A resposta traz:
   grafia, em vez de inventar uma variação. Se você mandar "bela car" e já existir "Bela Car", a API
   grava "Bela Car" (ela ignora maiúsculas, acentos e espaços); mostre ao usuário a grafia do catálogo.
 
-## 3. Consultar o histórico (antes de mexer num chatbot)
+## 3. Consultar o histórico (antes de tratar um erro ou mexer num chatbot)
+
+Consulte em duas etapas, para gastar poucos tokens: primeiro o resumo, depois só o que importa.
+
+**3a. Resumo:** uma linha por alteração (id, data, quem, bloco, campo, título), sem os Detalhes.
 
 ```bash
-T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; curl -sS -G -H "Authorization: Bearer $T" "https://changelog-equipe.vercel.app/api/claude" --data-urlencode "historico=1" --data-urlencode "operacao=Bela Car" --data-urlencode "chatbot=SDR vendas" --data-urlencode "limite=20"
+T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; curl -sS -G -H "Authorization: Bearer $T" "https://changelog-equipe.vercel.app/api/claude" --data-urlencode "historico=1" --data-urlencode "resumo=1" --data-urlencode "operacao=Bela Car" --data-urlencode "chatbot=SDR vendas" --data-urlencode "limite=20"
 ```
 
-Filtros opcionais: `operacao`, `ambiente`, `chatbot` (nome completo, sem diferenciar maiúsculas, acentos e espaços) e
-`limite` (1 a 50). Resuma para o usuário o que já foi mudado e por quem, com os links `url`.
+Filtros: `operacao`, `ambiente`, `chatbot` (nome completo, sem diferenciar maiúsculas, acentos e
+espaços) e `limite` (1 a 50). Filtre sempre pelo chatbot quando souber. O que veio no filtro não
+se repete nas linhas.
+
+**3b. Abrir as relevantes:** escolha pelo resumo as que tocam o mesmo bloco ou campo, ou cujo título
+lembra o erro ou a mudança da conversa, e peça só essas, até 10 de uma vez:
+
+```bash
+T="${CHANGELOG_DEVSKY_TOKEN:-$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('CHANGELOG_DEVSKY_TOKEN','User')" 2>/dev/null | tr -d '\r')}"; curl -sS -G -H "Authorization: Bearer $T" "https://changelog-equipe.vercel.app/api/claude" --data-urlencode "ids=ID1,ID2"
+```
+
+Se nenhuma linha do resumo for relevante, não abra nada. Na dúvida sobre uma linha, abra: comparar
+errado custa mais do que uma alteração a mais.
+
+Com as completas em mãos:
+
+- Resuma para o usuário o que já foi mudado e por quem, com os links `url`. O link de uma linha do
+  resumo é `https://changelog-equipe.vercel.app/alteracao?id=ID`.
+- Compare com o pedido e **avise antes de agir** se a mudança desfaz uma anterior (conflito), se
+  o chatbot já está com o valor pedido (repetição) ou se o mesmo campo mudou há pouco (relacionada).
+  O usuário decide se segue. No rascunho do registro, cite a alteração anterior.
+- Num erro, procure primeiro uma alteração anterior com a mesma causa ou uma mudança recente no
+  mesmo ponto, antes de exportar ou investigar o chatbot inteiro.
 
 ## 4. Conferir se o registro está completo
 
